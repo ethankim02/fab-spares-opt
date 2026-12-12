@@ -146,7 +146,10 @@ def min_cost_index(frontier: list[dict]) -> int:
 
 def local_search(an: Analytic, stock: dict[str, int], objective: str = "slack", budget: float | None = None,
                  max_rounds: int = 50) -> tuple[dict[str, int], int]:
-    """Polish a stock vector with +1, -1 and swap moves on total cost (or downtime under a budget).
+    """Polish a stock vector with +-1, +-2 and swap moves on total cost (or downtime under a budget).
+
+    The +-2 moves matter in groups with slack: a first extra spare can save almost
+    nothing while the second saves a lot, which a +-1 search cannot see.
 
     Returns the improved stock and the number of improving moves found. Used to
     check how far the greedy answer is from a local optimum.
@@ -168,6 +171,7 @@ def local_search(an: Analytic, stock: dict[str, int], objective: str = "slack", 
     for _ in range(max_rounds):
         improved = False
         cands = [(k, +1) for k in skus] + [(k, -1) for k in skus if cur[k] > 0]
+        cands += [(k, +2) for k in skus] + [(k, -2) for k in skus if cur[k] > 1]
         cands += [((a, b), 0) for a, b in product(skus, skus) if a != b and cur[a] > 0]
         for c, d in cands:
             trial = dict(cur)

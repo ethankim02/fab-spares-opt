@@ -1,6 +1,7 @@
 """Command line: plan stock levels, check a plan in simulation, or write example history files.
 
-    python -m fabspares plan [--work-orders WO.csv --purchase-orders PO.csv] [--budget 3e6] [--out plan.csv]
+    python -m fabspares plan [--work-orders WO.csv --purchase-orders PO.csv] [--budget 3e6]
+                             [--pipeline poisson|calibrated] [--out plan.csv]
     python -m fabspares check plan.csv [--runs 100]
     python -m fabspares example-history data/example_history
 """
@@ -26,9 +27,10 @@ def cmd_plan(a):
         wo, po = load_history(a.work_orders, a.purchase_orders)
         cat, rep = fit_catalog(cat, wo, po)
         note = f"fitted from {len(wo)} work-order rows and {len(po)} purchase orders"
+    # buy with the planner chosen; forecast with the calibrated model, which matches simulation
     anc = calibrated_analytic(cat, seeds=range(1000, 1000 + a.calibration_runs))
-    res = marginal_analysis(anc, "slack", budget=a.budget)
-    st = res.stock
+    planner = Analytic(cat) if a.pipeline == "poisson" else anc
+    st = marginal_analysis(planner, "slack", budget=a.budget).stock
     rows = []
     for p in cat.parts:
         s = st[p.sku]
@@ -39,8 +41,8 @@ def cmd_plan(a):
     df = pd.DataFrame(rows)
     ev = anc.evaluate(st)
     print(df.to_string(index=False))
-    print(f"\nPlan from {note}. Investment ${ev['investment']:,.0f}; expected downtime cost "
-          f"${ev['downtime_cost']:,.0f}/yr; holding ${ev['holding_cost']:,.0f}/yr.")
+    print(f"\nPlan ({note}; {a.pipeline} pipelines). Investment ${ev['investment']:,.0f}; forecast downtime "
+          f"cost (calibrated model) ${ev['downtime_cost']:,.0f}/yr; holding ${ev['holding_cost']:,.0f}/yr.")
     if a.out:
         df.to_csv(a.out, index=False)
         print(f"wrote {a.out}")
@@ -91,6 +93,9 @@ def main(argv=None):
     p.add_argument("--work-orders")
     p.add_argument("--purchase-orders")
     p.add_argument("--budget", type=float)
+    p.add_argument("--pipeline", choices=["poisson", "calibrated"], default="poisson",
+                   help="poisson (default) keeps a buffer that pays off in supply and repair shocks; calibrated "
+                        "is about 1%% cheaper in normal supply and allocates a tight --budget better")
     p.add_argument("--calibration-runs", type=int, default=50)
     p.add_argument("--out")
     p.set_defaults(func=cmd_plan)

@@ -12,8 +12,9 @@ t0 = time.time()
 cat, an, anc = planners()
 pols = policy_set(an, anc)
 rec_inv = anc.investment(pols[RECOMMENDED])
+# a tight budget is where the calibrated model allocates better (frontier), so the lean plan uses it
 lean = marginal_analysis(anc, "slack", budget=0.6 * rec_inv).stock
-stocks = {BASELINE: pols[BASELINE], RECOMMENDED: pols[RECOMMENDED], "Lean (60% of recommended $)": lean}
+stocks = {BASELINE: pols[BASELINE], RECOMMENDED: pols[RECOMMENDED], "Lean (60% of the recommended $)": lean}
 rows = []
 for sname, st in stocks.items():
     for mode in ("none", "always", "cost"):

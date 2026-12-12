@@ -219,7 +219,9 @@ class ScenarioAnalytic(Analytic):
     groups) with different pipelines. A scenario hits every part at once, so the
     expected line-down cost is the weighted sum of each scenario's cost; because a
     group's cost is linear in its down-tool distribution, mixing the per-scenario
-    group distributions gives exactly that expectation. Investment, demand and the
+    group distributions gives exactly that weighted sum of steady states. A real
+    shock is short and transient (the fab enters and leaves it with stock and
+    orders in flight), so the steady-state mixture is an approximation of it. Investment, demand and the
     item quantities reported for a plan come from the first (base) scenario.
     """
 

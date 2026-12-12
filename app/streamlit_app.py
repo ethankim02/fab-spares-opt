@@ -19,8 +19,10 @@ from fabspares.optimize import abc_policy, fill_rate_policy, marginal_analysis  
 
 st.set_page_config(page_title="fab-spares-opt", layout="wide")
 st.title("Spare parts for a fab: how many of each, and why")
-st.caption("Synthetic 48-tool fab (assumptions in data/). Planner: marginal analysis on downtime cost per dollar, "
-           "with tool-group slack and pipeline distributions measured in simulation.")
+st.caption("Synthetic 48-tool fab (assumptions in data/). Planner: marginal analysis on line-down cost per dollar, "
+           "counting a tool as costly only when its group is below the capacity it needs. Costs shown are the "
+           "calibrated model's forecast, which matches the simulator within 1-2% for budgets of about $2.5M and "
+           "up and runs high below that (about 16% at $1.5M).")
 
 with st.sidebar:
     st.header("Assumptions")
@@ -29,7 +31,13 @@ with st.sidebar:
     hold = st.select_slider("Holding cost (% of part cost per year)", [10, 15, 20, 25, 30], value=20)
     use_budget = st.checkbox("Cap the spares investment")
     budget = st.slider("Budget ($M)", 1.0, 6.0, 3.0, 0.1) * 1e6 if use_budget else None
-    hedge = st.checkbox("Hedge against a supplier disruption (new-buy lead x2, 10% of the time)", value=True)
+    planner_name = st.radio("Resupply model the plan buys with", [
+        "Poisson (recommended: keeps a buffer for supply shocks)",
+        "Calibrated (about 1% cheaper in normal supply, fragile in a supply shock)",
+        "Calibrated + supply-shock scenario",
+    ], help="All three price line-down cost the same way. Calibrated uses resupply distributions measured in "
+            "simulation; it forecasts cost well and spends a tight budget better, but trims the wear-out stock "
+            "that protects against a supplier disruption (README section 6).")
     runs = st.slider("Simulation runs for the check", 20, 200, 60, 20)
 
 
@@ -41,12 +49,12 @@ def models(cost_m, lead_m, hold):
 
 
 cat, an, anc, anh = models(cost_m, lead_m, hold)
-planner = anh if hedge else anc
+planner = an if planner_name.startswith("Poisson") else anh if "+" in planner_name else anc
 fill = fill_rate_policy(an, 0.95)
 plans = {
     "Fill rate 95%": fill,
     "Criticality 99/90": abc_policy(an),
-    "Recommended": marginal_analysis(planner, "slack", budget=budget).stock,
+    "Slack-aware plan": marginal_analysis(planner, "slack", budget=budget).stock,
 }
 
 tab1, tab2, tab3 = st.tabs(["Plan", "Check in simulation", "Real demand data"])
@@ -62,11 +70,11 @@ with tab1:
         rows.append({"part": p.sku, "name": p.name, "unit $": int(p.unit_cost), "groups": "+".join(p.usage),
                      "failures/yr": round(anc.demand_per_year(p.sku), 1),
                      **{k: v[p.sku] for k, v in plans.items()},
-                     "fill rate (rec.)": round(anc.fill_rate(p.sku, plans["Recommended"][p.sku]), 3)})
+                     "fill rate (slack-aware)": round(anc.fill_rate(p.sku, plans["Slack-aware plan"][p.sku]), 3)})
     df = pd.DataFrame(rows)
-    df["change vs fill 95%"] = df["Recommended"] - df["Fill rate 95%"]
+    df["change vs fill 95%"] = df["Slack-aware plan"] - df["Fill rate 95%"]
     st.dataframe(df, width="stretch", hide_index=True)
-    st.caption("Model figures (calibrated analytic). The recommended plan buys deep where a group has no spare "
+    st.caption("Model figures (calibrated analytic). The slack-aware plan buys deep where a group has no spare "
                "capacity and lets tools in groups with slack wait.")
 
 with tab2:
@@ -81,7 +89,7 @@ with tab2:
                      width="stretch")
         base = sim[sim.policy == "Fill rate 95%"].set_index("seed")["total_cost"]
         fig, ax = plt.subplots(figsize=(7, 3))
-        for k in ("Criticality 99/90", "Recommended"):
+        for k in ("Criticality 99/90", "Slack-aware plan"):
             d = sim[sim.policy == k].set_index("seed")["total_cost"] - base
             ax.hist(d / 1e3, bins=30, alpha=0.6, label=k)
         ax.axvline(0, color="k", lw=1)
@@ -109,7 +117,7 @@ with tab3:
         ax.legend()
         st.pyplot(fig)
         st.dataframe(d, width="stretch", hide_index=True)
-        st.caption("Real monthly demand of 2,674 car spare parts (Hyndman et al., 2008). "
+        st.caption("Real monthly demand of car spare parts (2,246 of the 2,674 series have enough history) (Hyndman et al., 2008). "
                    "Plan on months 1-33, replay months 34-51.")
     else:
         st.info("Run `make carparts` to build the real-data backtest.")

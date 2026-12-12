@@ -66,6 +66,24 @@ def exponential_mle(t, event, entry=None) -> float:
     return exposure / max(int(np.sum(event)), 1)
 
 
+def usable_lives(w: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, int]:
+    """(run hours, failed?, entry hours, rows dropped) from one part's work orders.
+
+    A unit that was already installed when the log began, with its run hours at
+    that point unknown (run_hours_at_log_start left blank), has no usable life:
+    its start is not observed, and counting it from 0 would make lives look
+    shorter than they are. Such rows are dropped. The lives that start inside the
+    log, plus the units still running at the export, identify the distribution
+    on their own; dropping only costs data.
+    """
+    if "run_hours_at_log_start" not in w:
+        return w["run_hours"].to_numpy(float), (w["censored"] == 0).to_numpy(), None, 0
+    known = w["run_hours_at_log_start"].notna().to_numpy()
+    w = w[known]
+    return (w["run_hours"].to_numpy(float), (w["censored"] == 0).to_numpy(),
+            w["run_hours_at_log_start"].to_numpy(float), int((~known).sum()))
+
+
 # ---------------------------------------------------------------------------
 # lead times
 # ---------------------------------------------------------------------------
@@ -101,9 +119,7 @@ def fit_catalog(item_master: Catalog, work_orders: pd.DataFrame, purchase_orders
     parts, rows = [], []
     for p in item_master.parts:
         w = wo[wo["sku"] == p.sku]
-        t = w["run_hours"].to_numpy()
-        ev = (w["censored"] == 0).to_numpy()
-        entry = w["run_hours_at_log_start"].to_numpy() if "run_hours_at_log_start" in w else None
+        t, ev, entry, n_unknown_age = usable_lives(w)
         n_fail = int(ev.sum())
         if life_model == "weibull" and n_fail >= min_failures:
             shape, scale = weibull_mle(t, ev, entry)
@@ -134,6 +150,7 @@ def fit_catalog(item_master: Catalog, work_orders: pd.DataFrame, purchase_orders
         q = replace(p, **upd)
         parts.append(q)
         rows.append({"sku": p.sku, "failures": n_fail, "orders": len(d), "life_model": how,
+                     "lives_dropped_unknown_age": n_unknown_age,
                      "shape": q.shape, "true_shape": p.shape, "scale_h": q.scale_h, "true_scale_h": p.scale_h,
                      "mean_life_h": q.mean_life_h, "true_mean_life_h": p.mean_life_h,
                      "lead_days": q.lead_days, "true_lead_days": p.lead_days,

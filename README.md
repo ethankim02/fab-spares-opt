@@ -1,77 +1,71 @@
 # fab-spares-opt
 
-**How many spares of each part should a fab keep on the shelf?** This repo answers
-that for a 48-tool fab by pricing what actually hurts, lost wafer output when a
-tool group falls below the capacity it needs, and checks every answer in a
-discrete-event simulator it was not tuned on. The demand-model question is also
-tested on real spare-part demand data (2,674 parts).
+**How many spares of each part should a fab keep on the shelf?** Put the money where a missing
+part actually stops output, then check the plan in a simulator it was not tuned on.
 
 ![Seven stocking policies on the same simulated fab](docs/figures/benchmark.png)
 
-**Headline results** (synthetic fab, 200 simulated 5-year runs per policy; real data in section 4)
+A tool group usually has some **slack**: etch can lose one of its ten tools and still meet the
+production plan, lithography cannot lose any. **Line-down cost** is what the fab loses when a
+group falls below the tools it needs. Pricing spares by that, instead of giving every part the
+same service target, gives three results (synthetic fab, 200 simulated 5-year runs per plan):
 
-- **Same spares budget, 75% less parts-driven downtime.** At the $2.98M that a "95% fill rate on
-  every part" rule spends, re-allocating the same dollars cuts line-down cost caused by missing
-  parts from $0.98M to $0.24M a year.
-- **$796k a year cheaper in total** (± $167k, 95% CI) with the recommended $3.69M plan, and the bad
-  years shrink: the worst 5% of runs cost $3.43M a year instead of $6.23M.
-- **It survives a supplier disruption.** When new-buy lead times stretch 2.5× for a year, the
-  fill-rate plan costs $11.7M a year and the recommended plan $3.5M. An earlier version of the
-  planner failed this test because of a $3k consumable (section 6).
-- **The textbook model is off by 44% for wear-out parts.** For the fill-rate plan the Poisson
-  (Palm/METRIC) model predicts $4.66M a year of line-down cost; simulation measures $3.24M.
-  Replacing Poisson with simulated resupply distributions brings the forecast to $3.26M.
-- **On real demand, Poisson fails the other way.** Car spare parts (Hyndman et al. 2008) are
-  lumpier than Poisson: plans promising 95% fill delivered 75%. A fitted negative binomial
-  delivered 88%.
+- **$780k a year cheaper, and the bad years shrink.** The recommended plan holds $3.79M of spares
+  and costs $3.05M a year (holding + line-down) against $3.83M for "95% fill rate on every
+  part" (−$780k ± $167k, 95% CI). The worst 5% of runs cost $3.37M a year instead of $6.23M.
+- **At the same budget, 75% less line-down cost from missing parts.** Re-allocating the fill-rate
+  rule's own $2.98M cuts it from $0.98M to $0.24M a year, even though tools wait for parts about
+  5× more hours (539 → 2,954), because the waits fall in groups that have a spare tool.
+- **The more accurate model made the more fragile plan.** A model calibrated on simulated failures
+  forecasts the cost of the benchmark plans within 1% and saves another $35k a year in normal
+  supply. But it trims the wear-out stock that a supplier delay eats: a 5-year run with one year
+  of 2.5× longer lead times costs $5.7M a year more on average (about $28M over the run) than with
+  the plain Poisson plan, mostly through one $3k consumable (section 6). So the plan to buy uses
+  Poisson, and the calibrated model forecasts cost and spends a tight budget.
+
+On **real demand data** (2,246 car spare parts, Hyndman et al. 2008), a Poisson plan that promised
+95% fill delivered 75%; a fitted negative binomial delivered 88% (section 4).
 
 > The fab (tool counts, costs, part lives, lead times) is a plausible synthetic one; no company data
-> is used. Every assumption is a CSV in `data/` and is swept in the sensitivity runs.
+> is used. Every assumption is a CSV in `data/` and can be swept.
 
 ## The problem
 
-A fab keeps spare pumps, RF generators, robots, chucks and boards so a failed tool
-can be fixed in hours instead of waiting weeks for a repair or a new buy. Spares are
-expensive (a reticle-stage motor here is $180k) and every one ties up capital. The
-common practice is to give each part a service target, such as "95% of requests filled
-from stock". That treats a $3k edge ring for an etch group that has a spare tool the same
-as a $25k board that stops a lithography scanner with no backup.
+A fab keeps spare pumps, RF generators, robots, chucks and boards so a failed tool is fixed in
+hours instead of waiting weeks for a repair or a new buy. Spares are expensive (a reticle-stage
+motor here is $180k) and tie up capital. The common rule gives each part a service target, such as
+"95% of requests filled from stock". That treats a $3k edge ring for an etch group with a spare
+tool the same as a $25k board that stops a lithography scanner with no backup.
 
-What a fab pays for is lost output, and that depends on the **tool group**, not the part:
+What the fab pays for is lost output, and that depends on the **tool group**, not the part:
 
 ```
 line-down cost of group g = cost per hour × E[ tools down beyond the group's slack ]
 ```
 
-Lithography and implant have no slack (every tool is a bottleneck); etch, CVD, PVD and
-CMP can lose one tool without missing the plan; wet benches and metrology two.
+Lithography and implant have no slack; etch, CVD, PVD and CMP can lose one tool; wet benches and
+metrology two.
 
 ## Approach
 
-1. **Analytic planner (`metric.py`, `optimize.py`).** For each part, units in resupply
-   (repair or new buy) follow from Palm's theorem; backorders are split among the groups
-   that use the part; a group's down-tool distribution is the convolution of tools in
-   repair and tools waiting for each of its parts, capped at the group size. Marginal
-   analysis adds one spare at a time, always the best downtime saving per dollar, and
-   stops when the next spare saves less than it costs to hold (20% of its price a year).
-2. **Calibration (`calibrate.py`).** Palm's theorem assumes Poisson failures. Wear-out parts
-   (edge rings, ion sources, showerheads, chucks) fail on a rough schedule, so the number in
-   resupply is more regular than Poisson (variance/mean 0.52 to 0.85). The calibrated planner
-   uses resupply distributions measured over 2,000 simulated fab-years, smoothed to their
-   mean and variance.
-3. **Simulator (`sim.py`).** Weibull lives that age only while the tool runs, lognormal repair
-   and lead times, beyond-economic-repair units, swap time, first-come-first-served
-   backorders, optional expediting and supplier disruption. Policies are compared on the same
-   random failures (common random numbers), and calibration and evaluation use different seeds.
-4. **Estimation from records (`fit.py`).** Weibull lives by maximum likelihood from censored
-   and left-truncated work orders; lead times and repair turnaround from purchase orders. The
-   CLI plans straight from those two exports.
-5. **Supply-shock scenario (`ScenarioAnalytic`).** The recommended planner minimizes expected
-   cost over normal supply (90%) and a disruption in which new-buy lead times double (10%). A
-   shock hits every part at once, and a group's cost is linear in its down-tool distribution, so
-   mixing the two scenarios' distributions gives the exact expected cost.
-6. **Real-data backtest (`realdata.py`).** Fit on 33 months of demand for 2,674 car spare
-   parts, replay the next 18 months, and compare the service delivered with the service promised.
+1. **Analytic planner (`metric.py`, `optimize.py`).** The standard METRIC model (Sherbrooke): for
+   each part, units in repair or on order follow from Palm's theorem; backorders are split among
+   the groups that use the part; a group's distribution of down tools combines tools in repair and
+   tools waiting for each of its parts. Marginal analysis adds one spare at a time, always the
+   best downtime saving per dollar, and stops when the next spare saves less than it costs to hold
+   (20% of its price a year). A local search finds no better plan nearby.
+2. **Simulator (`sim.py`).** Weibull part lives that age only while the tool runs, lognormal
+   repair and lead times, beyond-repair units, swap time, expediting, supplier disruptions. Plans
+   are compared on the same random failures (common random numbers, paired confidence intervals),
+   and calibration and evaluation use different seeds.
+3. **Calibration (`calibrate.py`).** Palm's theorem assumes failures arrive at random. Wear-out
+   parts fail on a rough schedule, so fewer units pile up in resupply than Poisson predicts. The
+   calibrated model uses resupply distributions measured over 2,000 simulated fab-years.
+4. **Estimation from records (`fit.py`).** Weibull lives by maximum likelihood from work orders
+   (with censoring, left truncation and units of unknown age), lead times from purchase orders.
+   The CLI plans straight from those two exports.
+5. **Real-data backtest (`realdata.py`).** Fit on 33 months of real demand, replay the next 18,
+   and compare the service delivered with the service promised.
 
 Details and every simplification: [docs/model.md](docs/model.md).
 
@@ -83,70 +77,73 @@ Details and every simplification: [docs/model.md](docs/model.md).
 | --- | --- | --- | --- | --- | --- |
 | Fill rate 95% on every part | $2.98M | $3.24M | $3.83M | | $6.23M |
 | Criticality: 99% if it can stop a no-slack group, else 90% | $3.20M | $2.67M | $3.31M | −$522k ± 154k | $4.09M |
-| METRIC (every waiting tool-hour costs) | $4.44M | $2.28M | $3.17M | −$668k ± 167k | $3.39M |
-| Slack-aware, Poisson | $3.79M | $2.30M | $3.05M | −$780k ± 167k | $3.37M |
+| METRIC (every waiting tool-hour costs, no slack) | $4.44M | $2.28M | $3.17M | −$668k ± 167k | $3.39M |
+| **Slack-aware, Poisson (recommended)** | **$3.79M** | **$2.30M** | **$3.05M** | **−$780k ± 167k** | **$3.37M** |
 | Slack-aware, calibrated | $3.46M | $2.33M | $3.02M | −$815k ± 166k | $3.41M |
-| **Slack-aware, calibrated, disruption-hedged (recommended)** | **$3.69M** | **$2.30M** | **$3.04M** | **−$796k ± 167k** | **$3.43M** |
-| Slack-aware, calibrated, capped at $2.98M | $2.98M | $2.50M | $3.09M | −$740k ± 163k | $3.80M |
+| Slack-aware, calibrated, disruption-hedged | $3.69M | $2.30M | $3.04M | −$796k ± 167k | $3.43M |
+| Slack-aware, calibrated, same $ as fill rate 95% | $2.98M | $2.50M | $3.09M | −$740k ± 163k | $3.80M |
 
 Even with unlimited spares the fab loses $2.25M a year to hands-on swap time; that is the floor.
-The hedged plan is the calibrated plan plus a supply-shock scenario (section 6); in a normal year
-it costs $19k more.
 
-- **The plan lets some tools wait.** The slack-aware plans have more tool-hours waiting for parts
-  than fill rate 95% (about 850 vs 539 a year) and still cost less, because the waiting happens in
-  groups that have a spare tool. They move money out of metrology and wet-bench spares (−$135k)
-  into lithography (+$355k), etch chucks and the vacuum, RF and robot parts several groups share.
-- **It is insurance, not a free lunch.** The recommended plan pays about $142k a year more in
-  holding cost, so in 30% of runs it costs slightly more. It wins big in the years when a scanner
-  waits weeks for a part.
-- **The model's forecast holds.** For the recommended plan the calibrated model predicts $2.31M a
-  year of line-down cost; the simulator measures $2.30M.
-
-All numbers: [results/summary.md](results/summary.md).
+- **The plan lets some tools wait.** Slack-aware plans have more tool-hours waiting for parts than
+  fill rate 95% (about 850 vs 539 a year) and still cost less, because the waiting happens in
+  groups with a spare tool. Money moves out of metrology and wet-bench spares into lithography,
+  etch chucks, ion sources and the vacuum, RF and robot parts several groups share.
+- **It is insurance, not a free lunch.** The recommended plan pays about $160k a year more in
+  holding cost, so in 30% of runs it costs slightly more. It wins big when a scanner waits weeks.
+- **Readiness view.** By the calibrated model's estimate, lithography runs below the tools it
+  needs 148 hours a year under fill rate 95% and 90 under the recommended plan; 89 is the floor
+  set by hands-on swap time ([results/summary.md](results/summary.md), "Readiness").
 
 ### 2. Downtime bought per dollar
 
 ![Frontier](docs/figures/frontier.png)
 
-Lines are the calibrated model's forecast, dots are simulation (60 runs per point). With $2.5M of
-spares the slack-aware plan loses $3.27M a year and METRIC $4.38M; the fill-rate rule needs about
-$2.98M to do as well. Above $4M every method converges on the floor.
+Lines are the calibrated model's forecast, dots are simulation (60 runs per point). When the budget
+is tight, the calibrated model spends it better: at $1.5M of spares its plan loses $14.0M a year
+against $17.4M for the Poisson planner's, at $2.5M $3.27M against $3.41M. Above $4M every method
+reaches the floor. The forecast is close from about $2.5M up; at $1.5M it is about 16% high.
 
-### 3. Where Poisson goes wrong in the fab
+### 3. The textbook model mis-forecasts wear-out parts
 
 ![Pipeline variance](docs/figures/pipeline_vmr.png)
 
-Failures of wear-out parts are more regular than a Poisson process, so deep backorders are rarer
-than METRIC expects. The Poisson planner over-buys ion sources (7 vs 4), edge rings (16 vs 10) and
-chucks (7 vs 6); the calibrated planner gets about the same downtime for $320k less.
+Edge rings, ion sources, showerheads and chucks fail on a rough schedule, so the number of units in
+resupply varies less than Poisson assumes (variance/mean 0.52 to 0.85). For the fill-rate plan,
+the Poisson model forecasts $2.41M a year of parts-driven line-down cost; the simulator measures
+$0.98M, and the calibrated model $1.01M. Use the calibrated model to forecast cost and set
+budgets. Section 6 shows why not to use it alone to cut stock.
 
-### 4. Real demand data: 2,674 car spare parts
+### 4. Real demand data: car spare parts
 
 The synthetic fab cannot test whether real spare-part demand looks like the model. The `carparts`
-data (Hyndman, Koehler, Ord & Snyder 2008: monthly demand for 2,674 parts over 51 months) can.
-89% of the series have variance above their mean (median ratio 1.6), and the median part sees no
-demand in 78% of months.
+data (Hyndman, Koehler, Ord & Snyder 2008: monthly demand for 2,674 parts over 51 months) can. Of
+those, 2,246 series are complete and have at least 3 units of demand in the first 33 months; they
+are planned on those months and replayed on the last 18. 89% of series have variance above their
+mean, and the median part sees no demand in 78% of months.
 
 ![Car parts backtest](docs/figures/carparts.png)
 
-| Promised fill rate (2-month lead time) | Poisson delivered | Neg. binomial delivered | Empirical quantile delivered |
-| --- | --- | --- | --- |
-| 90% | 71% | 83% | 83% |
-| 95% | 75% | 88% | 84% |
-| 99% | 82% | 94% | 86% |
+| Promised fill rate (2-month lead time) | Poisson delivered | Neg. binomial delivered | Parts meeting the promise: Poisson | Neg. binomial |
+| --- | --- | --- | --- | --- |
+| 90% | 71% | 83% | 74% | 83% |
+| 95% | 75% | 88% | 76% | 86% |
+| 99% | 82% | 94% | 82% | 93% |
+
+"Delivered" pools units over all parts, so fast movers weigh most; the last two columns count each
+part once.
 
 - A Poisson plan misses its promise by about 20 points. Fitting each part's spread (negative
-  binomial, shrunk toward the pooled spread because 33 months is short) closes most of the gap,
-  at the price of more stock (15.6k vs 10.4k units at a 95% promise).
+  binomial, shrunk toward the pooled spread because 33 months is short) closes most of the gap, at
+  the price of more stock (15.6k vs 10.4k units at a 95% promise).
 - At equal stock the methods deliver almost the same service (right panel). The gain is an honest
-  promise, which matters when a planner commits a service level to production, not a cheaper plan.
-- No method hits its target: each part's demand in the test months differs from its training
-  months. A deployed planner needs regular re-fitting and a margin.
+  promise, which matters when a planner commits a service level to production.
+- No method hits its target: demand in the test months differs from the training months. A
+  deployed planner needs regular re-fitting and a margin.
 
-Same lesson as section 3, from the other side: **check the variance of demand before trusting a
-Poisson-based plan.** Fab wear-out parts are more regular than Poisson (Poisson over-buys); real
-intermittent demand is lumpier (Poisson under-buys).
+Same lesson as section 3 from the other side: **check the variance of demand before trusting a
+Poisson-based forecast.** Fab wear-out parts are more regular than Poisson; real intermittent
+demand is lumpier.
 
 ### 5. Expediting is cheap but does not replace stock
 
@@ -156,88 +153,99 @@ for a premium of 15–40% of the part's price (the supplier has one 40–90% of 
 | Stock plan | Never expedite | Expedite whenever a tool waits | Expedites a year |
 | --- | --- | --- | --- |
 | Fill rate 95% ($2.98M) | $3.83M | $3.17M | 1.7 |
-| Slack-aware, calibrated ($3.46M) | $3.02M | $3.00M | 1.2 |
-| Lean: same planner at 60% of the budget ($2.08M) | $5.61M | $4.12M | 6.8 |
+| Recommended ($3.79M) | $3.05M | $3.05M | 1.0 |
+| Lean: 60% of the recommended budget ($2.27M) | $4.25M | $3.40M | 6.5 |
 
-Total cost a year, 200 runs. Premiums are small next to an hour of a no-slack tool, so expediting
-every waiting tool pays for every plan. But even with it, the lean plan costs $1.1M a year more
-than the slack-aware plan: an expedite still takes days, and the supplier often has nothing to ship.
-A rule that only expedites when the current wait already costs more than the premium does worse
-than "always" ($3.33M for fill rate 95%), because it decides once, when the tool goes down, and
-misses that the next failure in the group may use up the slack.
+Total cost a year, 200 runs. Expediting every waiting tool pays for the fill-rate and lean plans;
+the recommended plan rarely needs it. Even with it, the lean plan costs $350k a year more than the
+recommended plan: an expedite takes days, and the supplier often has nothing to ship. A rule that
+only expedites when the current wait already costs more than the premium does worse than "always"
+($3.33M for fill rate 95%, $3.73M for the lean plan), because it decides once, when the tool goes
+down, and misses that the next failure in the group may use up the slack.
 
-### 6. Stress tests
+### 6. Stress tests: why the recommended plan uses Poisson
 
-Each plan is made on the base assumptions, then judged in a world that differs from them
-(average cost a year over a 5-year run, 200 runs; in the disruption world one of the five years
-is disrupted):
+Each plan is made on the normal assumptions, then judged in a world that differs (average cost a
+year over a 5-year run, 200 runs; a timed shock falls in the second measured year).
 
-| World | Fill rate 95% | Criticality 99/90 | METRIC | Slack-aware, calibrated | **Hedged (recommended)** |
+![Stress tests](docs/figures/stress.png)
+
+| World | Fill rate 95% | METRIC | **Slack-aware, Poisson** | Slack-aware, calibrated | Calibrated, disruption-hedged |
 | --- | --- | --- | --- | --- | --- |
-| Base case | $3.83M | $3.31M | $3.17M | $3.02M | **$3.04M** |
-| Supplier disruption: new-buy lead times × 2.5 for a year | $11.65M | $13.36M | $3.20M | $8.87M | **$3.53M** |
-| No slack in any tool group after all | $8.98M | $9.93M | $6.97M | $7.97M | **$7.89M** |
-| Downtime cost is half the planned figure | $2.21M | $1.98M | $2.03M | $1.86M | **$1.89M** |
-| Downtime cost is twice the planned figure | $7.07M | $5.98M | $5.44M | $5.34M | **$5.34M** |
+| Normal (as planned) | $3.83M | $3.17M | **$3.05M** | $3.02M | $3.04M |
+| New-buy lead times × 2.5 for a year | $11.65M | $3.20M | **$3.18M** | $8.87M | $3.53M |
+| New-buy lead times × 4 for six months | $16.68M | $5.97M | **$6.83M** | $13.23M | $8.66M |
+| Repairs take twice as long | $7.04M | $3.29M | **$3.47M** | $3.84M | $3.56M |
+| Parts wear out 30% faster | $7.66M | $4.24M | **$4.23M** | $4.63M | $4.21M |
+| No group has a spare tool after all | $8.98M | $6.97M | **$7.90M** | $7.97M | $7.89M |
 
-- **The cheapest part was the biggest risk.** The first version of the planner (slack-aware,
-  calibrated) lost an average of $5.7M a year in etch over a run with one disrupted year. The cause was the
-  $3k edge ring: a consumable that wears out every two months, bought new each time, with ten
-  on the shelf. In normal times ten is plenty because ring failures are regular; when the lead
-  time goes from 4 to 10 weeks, the etch fleet runs out.
-- **The fix is a planning scenario, not a bigger budget.** The recommended planner minimizes
-  expected cost over normal supply (90%) and a disruption in which new-buy lead times double
-  (10%). It adds four edge rings, a chuck, an ion source, a showerhead and seven other units ($221k
-  of stock, $19k a year in a normal year) and cuts the cost of a run with a disruption from
-  $8.87M to $3.53M a year.
-  The test disruption (× 2.5) is harsher than the one planned for (× 2).
-- **METRIC is the most robust and the most expensive.** Its $4.44M of stock is nearly
-  untouched by the disruption, and if the fab really has no slack it wins by $0.9M a year. The
-  slack numbers are the assumption to confirm with production planning before using this plan.
+- **The cheapest part was the biggest risk.** In normal supply the calibrated plan is $35k ± 11k
+  a year cheaper than the Poisson plan. In a run with a year of 2.5× lead times it costs $5.7M a
+  year more on average (about $28M over the run), almost all in etch. The cause is the $3k edge ring: a consumable bought new every time, worn
+  out about every two months. Ring failures are regular, so the calibrated model keeps 10 on the
+  shelf where Poisson keeps 16; when the lead time goes from 4 to 10 weeks, the etch fleet runs
+  out. Poisson's "over-buying" of wear-out parts is cheap insurance against exactly this.
+- **Most of that is one consumable, which a real fab would plan differently.** Edge rings are
+  replaced on a PM schedule and bought through MRP, not stocked as run-to-failure spares. With
+  the ring held at 16 in every plan, the calibrated plan still loses to the Poisson plan in a
+  shock, but by $183k ± 52k a year (× 2.5 for a year) and $413k ± 102k (× 4 for six months)
+  instead of $5.7M and $6.4M ([results/summary.md](results/summary.md)). So the lesson holds,
+  at a smaller size: a model tuned to normal conditions trims exactly the buffer a shock needs.
+- **A patch designed after the fact did not beat it.** I then added a planning scenario to the
+  calibrated model (lead times × 2, 10% of the time). That fixed most of the damage in the shock
+  it was designed after (+$347k ± 55k vs Poisson). In the shocks it was not designed for, it lost
+  $1.83M ± 0.10M a year with × 4 lead times for six months and $90k ± 41k with slow repairs, tied
+  with faster wear-out and won by $16k ± 8k with no slack. With the edge ring planned from the PM
+  schedule it would be competitive ($3.13M vs $3.18M and $6.80M vs $6.83M), but the weight and
+  size of its scenario were picked by me, not estimated. So the recommended plan is the simpler,
+  sturdier one: Poisson for the buy, the calibrated model for forecasting and for tight budgets.
+- **METRIC is the most robust and the most expensive.** It ignores slack, buys $4.44M of stock, and
+  wins when lead times jump fourfold or the fab really has no slack. The slack figures are the
+  assumption to confirm with production planning before using this plan.
 
 ### 7. Planning from three years of maintenance records
 
-The results above use the true part lives and lead times. A real planner only has records. So
-the simulator writes ten independent 3-year maintenance histories (work orders with censoring
-and left truncation, purchase orders), the planner fits them and plans, and each plan is scored
-in the true fab (100 runs each):
+The results above use the true part lives and lead times. A real planner only has records. So the
+simulator writes ten independent 3-year maintenance histories (work orders with censoring and left
+truncation, purchase orders), the planner fits them and plans, and each plan is scored in the true
+fab (100 runs each).
 
-| Plan from fitted records | Spares (range over 10 histories) | Extra cost vs planning with the true values, a year |
-| --- | --- | --- |
-| Weibull fit, calibrated | $3.17M–$3.66M | +$175k on average |
-| **Weibull fit, calibrated, disruption-hedged** | $3.41M–$3.90M | **+$89k on average** |
-| Weibull fit, Poisson | $3.59M–$4.03M | +$110k on average |
-| MTBF only (exponential), Poisson | $3.59M–$4.19M | +$121k on average |
+| Plan from fitted records | Spares (range over 10 histories) | Extra cost a year vs the same method with true values | vs the best true-value plan |
+| --- | --- | --- | --- |
+| Weibull fit, Poisson | $3.59M–$4.03M | +$82k | +$110k |
+| MTBF only (exponential), Poisson | $3.59M–$4.19M | +$92k | +$121k |
+| Weibull fit, calibrated | $3.17M–$3.66M | +$175k | +$175k |
+| Weibull fit, calibrated, disruption-hedged | $3.41M–$3.90M | +$71k | +$89k |
 
-- The tight calibrated plan is the most sensitive to estimation error; the hedged plan's extra
-  stock also covers it, and it ends up closest to the true-value plan.
-- One history costs every method about $540k a year. In it the scanner's interferometer board
-  failed once in three years, so its life was estimated about seven times too long and litho
-  ran short. **Three years of local records cannot estimate a rare, critical part.** The next
-  step would be a prior from the supplier's reliability data or pooled fleets, updated with
-  local failures.
+- The tight calibrated plan is the most sensitive to estimation error; plans with more stock
+  absorb it.
+- One history costs every method about $520k–$540k a year. In it the scanner's interferometer board
+  failed once in three years, so its life was estimated about seven times too long and litho ran
+  short. **Three years of local records cannot estimate a rare, critical part.** The next step is a
+  prior from the supplier's reliability data or pooled fleets, updated with local failures.
 
 ### 8. Sensitivity
 
-Recommended (slack-aware, calibrated) plan vs fill rate 95%, re-planned and re-simulated for each
-row (100 runs; saving in total cost a year, 95% CI):
+Recommended plan (slack-aware, Poisson) vs fill rate 95%, both re-planned for each row and
+simulated on the same 200 runs as section 1 (saving in total cost a year, 95% CI):
 
 | Change | Recommended spares | Saving a year |
 | --- | --- | --- |
-| Downtime cost × 0.25 | $2.91M | $221k ± 68k |
-| Downtime cost × 0.5 | $3.36M | $430k ± 134k |
-| Base case | $3.47M | $966k ± 272k |
-| Downtime cost × 2 | $3.65M | $2.03M ± 0.54M |
-| Downtime cost × 4 | $3.80M | $4.24M ± 1.11M |
-| Lead and repair times × 0.5 | $2.57M | $143k ± 51k |
-| Lead and repair times × 1.5 | $4.12M | $1.24M ± 0.43M |
-| Lead and repair times × 2 | $4.81M | $1.06M ± 0.36M |
-| Holding cost 10% a year | $3.65M | $1.01M ± 0.27M |
-| Holding cost 30% a year | $3.47M | $917k ± 272k |
+| Downtime cost × 0.25 | $3.25M | $155k ± 42k |
+| Downtime cost × 0.5 | $3.56M | $348k ± 83k |
+| Base case | $3.79M | $780k ± 167k |
+| Downtime cost × 2 | $4.25M | $1.70M ± 0.35M |
+| Downtime cost × 4 | $4.46M | $3.63M ± 0.71M |
+| Lead and repair times × 0.5 | $2.70M | $105k ± 33k |
+| Lead and repair times × 1.5 | $4.80M | $1.14M ± 0.26M |
+| Lead and repair times × 2 | $5.69M | $857k ± 201k |
+| Holding cost 10% a year | $4.25M | $851k ± 177k |
+| Holding cost 30% a year | $3.59M | $743k ± 167k |
 
-The saving is positive in every row, and it grows with the cost of an hour down and with lead
-times, which is when a planner's mistakes are most expensive. The plan barely changes with the
-holding rate: the spares it buys each save several times their holding cost.
+The saving is positive in every row and grows with the cost of an hour down, which is when a
+planner's mistakes are most expensive. It shrinks when lead times are short, because then a
+missing part is back quickly whatever the plan. At lead times × 2 the fill-rate plan also buys
+far more ($4.29M), so the gap narrows again.
 
 ## Run it
 
@@ -260,13 +268,16 @@ python -m fabspares plan --work-orders out/work_orders.csv \
 python -m fabspares check plan.csv                          # simulate it vs the rule-of-thumb plans
 ```
 
+`plan` buys with Poisson pipelines by default; `--pipeline calibrated` is the better choice under
+a tight `--budget`.
+
 ## Repository
 
 ```
 data/                  tool groups, parts, usage (synthetic, editable); example maintenance export
 src/fabspares/
   catalog.py           inputs and unit conversions
-  metric.py            pipelines, backorders, group down-tool distribution, costs
+  metric.py            pipelines, backorders, group down-tool distribution, costs, scenarios
   optimize.py          marginal analysis, fill-rate and criticality baselines, local search
   sim.py               discrete-event simulator with CMMS-style logging
   calibrate.py         measured pipelines and two-moment smoothing
@@ -283,11 +294,15 @@ results/               CSV outputs (committed so every number can be checked)
 ## Limitations
 
 - The fab is synthetic. The car-parts data test the demand assumption, not fab part lives.
-- One stockroom: no lateral transfers between fabs and no cannibalization between tools.
+- **Consumables are planned like failures.** Edge rings, showerheads and ion sources are replaced
+  on RF-hours or wafer counts and bought in lots through MRP; their demand should come from the
+  PM schedule. The run-to-failure, one-for-one model fits the repairable parts (stages, robots,
+  generators, pumps, boards) and is a stand-in for consumables.
+- One stockroom: no pooling between fabs, no cannibalization between tools, no OEM consignment or
+  service contracts, no lot sizes or minimum order quantities, no repair yield or no-fault-found
+  returns, no obsolescence or last-time buys.
 - Slack is fixed per group; in a real fab it moves with product mix and WIP.
-- Parts run to failure; preventive replacement is not modeled.
 - Lives are estimated from local records only; rare parts need a prior (section 7).
-- The disruption scenario (10% chance, lead times × 2) is an assumption, not a forecast.
 
 ## References
 

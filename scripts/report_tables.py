@@ -52,8 +52,15 @@ slack-aware calibrated {M(parts_same)} ({(parts_same / parts_fill - 1):+.0%}).
 ({rec.total_cost_vs_base / 1e3:+,.0f}k ± {rec.total_cost_vs_base_ci / 1e3:,.0f}k per year).
 - Model check: predicted line-down cost for fill rate 95%: Poisson model {M(fill.predicted_downtime_poisson)}, \
 calibrated model {M(fill.predicted_downtime_calibrated)}, simulated {M(fill.downtime_cost)}. \
-For the recommended plan: calibrated {M(rec.predicted_downtime_calibrated)}, simulated {M(rec.downtime_cost)}.
-""")
+Parts-driven part only (minus the {M(ample)} floor): Poisson {M(fill.predicted_downtime_poisson - ample)}, \
+calibrated {M(fill.predicted_downtime_calibrated - ample)}, simulated {M(fill.downtime_cost - ample)}. \
+For the recommended plan: Poisson model {M(rec.predicted_downtime_poisson)}, calibrated {M(rec.predicted_downtime_calibrated)}, \
+simulated {M(rec.downtime_cost)}.
+""" + "\n".join(f"- {a} minus {c}, same runs: {mu / 1e3:+,.0f}k ± {h / 1e3:,.0f}k a year" for a, c, mu, h in [
+    (a, c, *mean_ci((raw[raw.policy == a].set_index("seed").total_cost
+                     - raw[raw.policy == c].set_index("seed").total_cost).to_numpy()))
+    for a, c in [("Slack-aware, calibrated", "Slack-aware, Poisson"),
+                 ("Slack-aware, calibrated, disruption-hedged", "Slack-aware, Poisson")]]) + "\n")
 
 # where the money moves
 s = pd.read_csv(RESULTS / "stock_levels.csv")
@@ -76,19 +83,24 @@ d = pd.read_csv(RESULTS / "carparts_describe.csv", index_col=0).iloc[:, 0]
 dr = pd.read_csv(RESULTS / "carparts_drift.csv", index_col=0).iloc[:, 0]
 bt = pd.read_csv(RESULTS / "carparts_backtest.csv")
 x = bt[(bt.lead_months == 2) & bt.target.isin([0.9, 0.95, 0.99])]
-x = x.pivot(index="target", columns="method", values=["fill_rate", "stock_units"])
+n_planned = int(bt[bt.lead_months == 2].parts_planned.iloc[0])
+x = x.pivot(index="target", columns="method", values=["fill_rate", "stock_units", "parts_meeting_target"])
 rows = []
 for tgt in x.index:
     rows.append({"Promised fill rate": f"{tgt:.0%}",
                  **{f"{n} delivered": f"{x.loc[tgt, ('fill_rate', m)]:.3f}" for m, n in
                     [("poisson", "Poisson"), ("negbin", "Neg. binomial"), ("empirical", "Empirical")]},
                  **{f"{n} stock": f"{x.loc[tgt, ('stock_units', m)]:,.0f}" for m, n in
+                    [("poisson", "Poisson"), ("negbin", "Neg. binomial")]},
+                 **{f"{n}: parts meeting target": f"{x.loc[tgt, ('parts_meeting_target', m)]:.0%}" for m, n in
                     [("poisson", "Poisson"), ("negbin", "Neg. binomial")]}})
 section("Real demand: carparts backtest (lead time 2 months)", f"""Series: {d['series']:.0f} \
 ({d['complete_series']:.0f} complete), {d['months']:.0f} months. Overdispersed (variance > mean): \
 {d['share_overdispersed']:.0%}; median variance/mean {d['median_vmr']:.2f}; median share of months with zero \
 demand {d['median_zero_months']:.0%}. Mean demand per month: training {dr['train_mean_per_month']:,.0f}, \
-test {dr['test_mean_per_month']:,.0f}.
+test {dr['test_mean_per_month']:,.0f}. Parts planned: {n_planned:,} (complete series with at least 3 units of \
+demand in the 33 training months). "Delivered" pools units over all parts, so fast movers weigh most; \
+"parts meeting target" counts each part once.
 
 """ + table(pd.DataFrame(rows)))
 
@@ -126,26 +138,43 @@ if p.exists():
 p = RESULTS / "stress.csv"
 if p.exists():
     st = pd.read_csv(p)
+    HEDGED = "Slack-aware, calibrated, disruption-hedged"
+    CAL = "Slack-aware, calibrated"
     rows = []
     for w, dw in st.groupby("world", sort=False):
-        base = dw[dw.policy == BASELINE].set_index("seed").total_cost
+        piv = dw.pivot(index="seed", columns="policy", values="total_cost")
         r = {"World": w}
-        for pol in ["Fill rate 95%", "Criticality 99/90", "METRIC (every tool-hour costs)", "Slack-aware, calibrated",
-                    RECOMMENDED]:
-            x = dw[dw.policy == pol].set_index("seed").total_cost
-            r[pol] = M(x.mean())
-        x = dw[dw.policy == RECOMMENDED].set_index("seed").total_cost
-        mu, h = mean_ci((x - base.loc[x.index]).to_numpy())
-        r["Recommended vs fill 95%"] = f"{mu / 1e3:+,.0f}k ± {h / 1e3:,.0f}k"
+        for pol in ["Fill rate 95%", "Criticality 99/90", "METRIC (every tool-hour costs)", RECOMMENDED, CAL, HEDGED]:
+            r[pol] = M(piv[pol].mean())
+        for a, c, lab in [(RECOMMENDED, BASELINE, "Recommended vs fill 95%"), (CAL, RECOMMENDED, "Calibrated vs Poisson"),
+                          (HEDGED, RECOMMENDED, "Hedged vs Poisson")]:
+            mu, h = mean_ci((piv[a] - piv[c]).to_numpy())
+            r[lab] = f"{mu / 1e3:+,.0f}k ± {h / 1e3:,.0f}k"
         rows.append(r)
     section("Stress tests: plans made on base assumptions, total $/yr in a different world (200 runs)",
-            table(pd.DataFrame(rows)))
+            table(pd.DataFrame(rows)) + "\n\nThe hedged plan was designed after seeing the x2.5 disruption; "
+            "the x4 six-month disruption, slow repair and faster wear-out were not used in any plan's design.")
+
+p = RESULTS / "stress_consumables.csv"
+if p.exists():
+    sc = pd.read_csv(p)
+    rows = []
+    for w, dw in sc.groupby("world", sort=False):
+        piv = dw.pivot(index="seed", columns="policy", values="total_cost")
+        r = {"World": w, **{c: M(piv[c].mean()) for c in piv.columns}}
+        mu, h = mean_ci((piv["Slack-aware, calibrated"] - piv[RECOMMENDED]).to_numpy())
+        r["Calibrated vs Poisson"] = f"{mu / 1e3:+,.0f}k ± {h / 1e3:,.0f}k"
+        rows.append(r)
+    section(f"Stress tests with the edge ring held at {int(sc.ring_stock.iloc[0])} in every plan "
+            "(as if planned from the PM schedule)", table(pd.DataFrame(rows)))
 
 # ---- sensitivity -----------------------------------------------------------------------------
 p = RESULTS / "sensitivity.csv"
 if p.exists():
     se = pd.read_csv(p)
-    section("Sensitivity (100 runs per row)", table(pd.DataFrame({
+    section("Sensitivity: recommended plan (slack-aware, Poisson) vs fill rate 95%, re-planned per row "
+            "(200 runs per row; same-$ column re-allocated with the calibrated model)",
+            table(pd.DataFrame({
         "Factor": se.factor, "x": se.multiplier, "Fill 95% spares": se.fill95_investment.map(M),
         "Recommended spares": se.recommended_investment.map(M),
         "Total saving $/yr": [f"{a / 1e3:,.0f}k ± {b / 1e3:,.0f}k" for a, b in zip(se.total_saving, se.total_saving_ci)],
@@ -156,22 +185,47 @@ if p.exists():
 p = RESULTS / "history.csv"
 if p.exists():
     hi = pd.read_csv(p)
-    orc = hi[hi.policy.str.startswith("Oracle")].set_index("seed")
+    bench = pd.read_csv(RESULTS / "benchmark.csv")
+    eval_seeds = sorted(hi.seed.unique())
+    true_cost = {  # the same method planned with the true values, on the same evaluation runs
+        "calibrated": hi[hi.history_seed == -1].set_index("seed").total_cost,
+        "hedged": hi[hi.history_seed == -2].set_index("seed").total_cost,
+        "poisson": bench[bench.policy == "Slack-aware, Poisson"].set_index("seed").total_cost.loc[eval_seeds],
+    }
+    best_true = min(true_cost.values(), key=lambda x: x.mean())
+    like = {"Weibull fit, calibrated": "calibrated", "Weibull fit, calibrated, disruption-hedged": "hedged",
+            "Weibull fit, Poisson": "poisson", "MTBF only (exponential), Poisson": "poisson"}
     rows = []
-    for pol, dp in hi.groupby("policy", sort=False):
+    for pol, dp in hi[hi.history_seed >= 0].groupby("policy", sort=False):
         per_hist = dp.groupby("history_seed").agg(inv=("investment", "first"), total=("total_cost", "mean"))
-        gap = []
+        g_like, g_best = [], []
         for h, dh in dp.groupby("history_seed"):
-            gap.append((dh.set_index("seed").total_cost - orc.total_cost.loc[dh.seed]).mean())
-        rows.append({"Plan": pol, "Histories": len(per_hist),
-                     "Spares $ (range)": f"{M(per_hist.inv.min())}–{M(per_hist.inv.max())}"
-                     if len(per_hist) > 1 else M(per_hist.inv.iloc[0]),
+            x = dh.set_index("seed").total_cost
+            g_like.append((x - true_cost[like[pol]].loc[x.index]).mean())
+            g_best.append((x - best_true.loc[x.index]).mean())
+        rows.append({"Plan": pol, "Spares $ (range)": f"{M(per_hist.inv.min())}–{M(per_hist.inv.max())}",
                      "Total $/yr (mean)": M(per_hist.total.mean()),
-                     "Extra cost vs oracle $/yr (mean, worst)": f"{np.mean(gap) / 1e3:+,.0f}k, {np.max(gap) / 1e3:+,.0f}k"})
-    fit = pd.read_csv(RESULTS / "history_fit.csv")
-    section("Planning from 3 years of maintenance records (10 histories, 100 runs each)", table(pd.DataFrame(rows)))
-    cols = [c for c in fit.columns if c.startswith("true_")]
-    out.append("Fit columns: " + ", ".join(fit.columns) + "\n")
+                     "vs same method with true values (mean, worst)":
+                         f"{np.mean(g_like) / 1e3:+,.0f}k, {np.max(g_like) / 1e3:+,.0f}k",
+                     "vs best true-value plan (mean)": f"{np.mean(g_best) / 1e3:+,.0f}k"})
+    tv = ", ".join(f"{k} {M(v.mean())}" for k, v in true_cost.items())
+    section("Planning from 3 years of maintenance records (10 histories, 100 runs each)",
+            table(pd.DataFrame(rows)) + f"\n\nTrue-value plans on the same runs: {tv}.")
+
+# ---- availability -------------------------------------------------------------------------------
+p = RESULTS / "availability.csv"
+if p.exists():
+    av = pd.read_csv(p)
+    pv = av.pivot(index="group", columns="policy", values="share_of_time_short")
+    fl = av.drop_duplicates("group").set_index("group")
+    order = ["LITHO", "IMPLANT", "ETCH", "CVD", "PVD", "CMP", "WET", "METRO"]
+    pols = ["Fill rate 95%", "METRIC (every tool-hour costs)", RECOMMENDED, "Slack-aware, calibrated"]
+    t = pd.DataFrame({"Group": order, "Tools (slack)": [f"{fl.n_tools[g]} ({fl.slack[g]})" for g in order],
+                      **{pol: [f"{pv.loc[g, pol] * 8760:,.0f}" for g in order] for pol in pols},
+                      "Unlimited spares": [f"{fl.floor_share_short[g] * 8760:,.0f}" for g in order]})
+    section("Readiness: hours a year each group runs below the capacity it needs (calibrated model)", table(t)
+            + "\n\nA group is below capacity when more tools are down than its slack. 'Unlimited spares' is the "
+              "floor set by hands-on swap time. Model estimates, not simulated hours.")
 
 (RESULTS / "summary.md").write_text("# Results summary (generated by scripts/report_tables.py)\n\n" + "\n".join(out))
 print((RESULTS / "summary.md").read_text())

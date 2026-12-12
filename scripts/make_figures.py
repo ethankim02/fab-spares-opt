@@ -62,11 +62,13 @@ def frontier():
     an = pd.read_csv(RESULTS / "frontier_analytic.csv")
     sim = pd.read_csv(RESULTS / "frontier_sim.csv")
     fig, ax = plt.subplots(figsize=(7.6, 4.2))
-    for label, c in [("Slack-aware, calibrated", BLUE), ("METRIC (every tool-hour costs)", AQUA)]:
+    for label, c, mk in [(RECOMMENDED, BLUE, "o"), ("Slack-aware, calibrated", AQUA, "D"),
+                         ("METRIC (every tool-hour costs)", GRAY, "s")]:
         d = an[an.planner == label]
-        ax.plot(d.investment / 1e6, d.downtime_calibrated_model / 1e6, color=c, lw=2, label=f"{label}: model")
+        ax.plot(d.investment / 1e6, d.downtime_calibrated_model / 1e6, color=c, lw=1.6,
+                label=f"{label}: calibrated-model forecast")
         p = sim[sim.policy == label]
-        ax.plot(p.investment / 1e6, p.downtime_cost / 1e6, "o", color=c, ms=7, mec="white", mew=1.5,
+        ax.plot(p.investment / 1e6, p.downtime_cost / 1e6, mk, color=c, ms=7, mec="white", mew=1.5,
                 label=f"{label}: simulated")
     f = sim[sim.policy.str.startswith("Fill rate")].sort_values("investment")
     ax.plot(f.investment / 1e6, f.downtime_cost / 1e6, "s-", color=ORANGE, ms=7, mec="white", mew=1.5, lw=1.2,
@@ -75,10 +77,14 @@ def frontier():
         if r.level in (0.8, 0.95, 0.995):
             ax.annotate(f"{r.level:.1%}".replace(".0%", "%"), (r.investment / 1e6, r.downtime_cost / 1e6),
                         textcoords="offset points", xytext=(6, 6), fontsize=8, color=TEXT2)
-    ax.set_xlim(1.9, 5.1)
-    ax.set_ylim(2.0, 7.5)
+    ax.set_xlim(1.4, 5.1)
+    ax.set_yscale("log")
+    ticks = [2, 3, 4, 6, 10, 15]
+    ax.set_yticks(ticks, [f"{t}" for t in ticks])
+    ax.minorticks_off()
+    ax.set_ylim(2.0, 19)
     ax.set_xlabel("Spares investment ($M)")
-    ax.set_ylabel("Line-down cost ($M / yr)")
+    ax.set_ylabel("Line-down cost ($M / yr, log scale)")
     ax.set_title("Downtime bought per dollar of spares")
     ax.legend(fontsize=8)
     save(fig, "frontier.png")
@@ -124,9 +130,46 @@ def carparts():
     a1.legend(fontsize=8, loc="upper left")
     a2.set_xlabel("Total stock across 2,246 parts (thousand units)")
     a2.set_title("Service per unit of stock")
-    fig.suptitle("Real demand: 2,674 car spare parts (Hyndman et al. 2008), 2-month lead time",
+    fig.suptitle("Real demand: 2,246 car spare parts with enough history (Hyndman et al. 2008), 2-month lead time",
                  x=0.01, ha="left", fontsize=11, fontweight="bold")
     save(fig, "carparts.png")
+
+
+def stress():
+    d = pd.read_csv(RESULTS / "stress.csv")
+    worlds = {
+        "Base case": "Base case (as planned)",
+        "Supplier disruption (new-buy lead x2.5 for 1 year)": "New-buy lead x2.5 for a year",
+        "Short, sharp disruption (new-buy lead x4 for 6 months)": "New-buy lead x4 for 6 months",
+        "Repair turnaround twice the plan's figure": "Repairs take twice as long",
+        "Parts wear out 30% faster than planned": "Parts wear out 30% faster",
+        "No slack in any tool group": "No group has a spare tool",
+    }
+    pols = [(BASELINE, "Fill rate 95%", ORANGE, "o"),
+            ("METRIC (every tool-hour costs)", "METRIC (no slack)", GRAY, "s"),
+            ("Slack-aware, calibrated", "Slack-aware, calibrated (cheapest in normal supply)", AQUA, "D"),
+            (RECOMMENDED, "Slack-aware, Poisson (recommended)", BLUE, "o")]
+    m = d.groupby(["world", "policy"]).total_cost.mean() / 1e6
+    fig, ax = plt.subplots(figsize=(8.2, 3.6))
+    y = np.arange(len(worlds))[::-1]
+    for yy, w in zip(y, worlds):
+        vals = [m[(w, p)] for p, *_ in pols]
+        ax.hlines(yy, min(vals), max(vals), color=GRID, lw=3, zorder=1)
+    offsets = [0.15, 0.05, -0.05, -0.15]   # dodge so close markers stay visible
+    for i, (p, lab, c, mk) in enumerate(pols):
+        ax.plot([m[(w, p)] for w in worlds], y + offsets[i], mk, color=c, ms=8 if p == RECOMMENDED else 7,
+                mec="white", mew=1.2, label=lab, zorder=3 + i)
+    ax.set_yticks(y, list(worlds.values()))
+    ax.set_xscale("log")
+    ticks = [2, 3, 5, 8, 12, 18]
+    ax.set_xticks(ticks, [f"\\${t}M" for t in ticks])
+    ax.minorticks_off()
+    ax.set_xlim(2.4, 19)
+    ax.set_xlabel("Total cost a year (200 simulated 5-year runs, log scale)")
+    ax.set_title("Plans made for normal conditions, judged in a different world")
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.22), ncol=2, fontsize=8)
+    save(fig, "stress.png")
 
 
 if __name__ == "__main__":
@@ -135,3 +178,5 @@ if __name__ == "__main__":
     pipelines()
     if (RESULTS / "frontier_sim.csv").exists():
         frontier()
+    if (RESULTS / "stress.csv").exists():
+        stress()

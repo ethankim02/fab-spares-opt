@@ -14,8 +14,10 @@
 
 - Line-down cost with unlimited spares (tools still need hands-on swap time): $2.25M/yr.
 - Parts-driven line-down cost at the same $2.98M of spares: fill rate 95% $0.98M, slack-aware calibrated $0.24M (-75%).
-- Recommended plan: $3.69M of spares, $3.04M/yr total vs $3.83M (-796k ± 167k per year).
-- Model check: predicted line-down cost for fill rate 95%: Poisson model $4.66M, calibrated model $3.26M, simulated $3.24M. For the recommended plan: calibrated $2.31M, simulated $2.30M.
+- Recommended plan: $3.79M of spares, $3.05M/yr total vs $3.83M (-780k ± 167k per year).
+- Model check: predicted line-down cost for fill rate 95%: Poisson model $4.66M, calibrated model $3.26M, simulated $3.24M. Parts-driven part only (minus the $2.25M floor): Poisson $2.41M, calibrated $1.01M, simulated $0.98M. For the recommended plan: Poisson model $2.38M, calibrated $2.31M, simulated $2.30M.
+- Slack-aware, calibrated minus Slack-aware, Poisson, same runs: -35k ± 11k a year
+- Slack-aware, calibrated, disruption-hedged minus Slack-aware, Poisson, same runs: -16k ± 6k a year
 
 
 ## Where the recommended plan differs from fill rate 95%
@@ -24,20 +26,20 @@
 | --- | --- | --- | --- | --- | --- |
 | ETCH-ESC | ETCH | $95,000 | 5 | 7 | +190,000 |
 | LIT-RSTAGE | LITHO | $180,000 | 2 | 3 | +180,000 |
-| LIT-IFBOARD | LITHO | $25,000 | 2 | 5 | +75,000 |
+| IMP-SOURCE | IMPLANT | $30,000 | 4 | 7 | +90,000 |
+| LIT-GASMOD | LITHO | $40,000 | 2 | 4 | +80,000 |
+| VAC-TURBO | LITHO+ETCH+PVD | $32,000 | 4 | 6 | +64,000 |
 | LIT-ROBOT | LITHO | $60,000 | 2 | 3 | +60,000 |
+| LIT-IFBOARD | LITHO | $25,000 | 2 | 4 | +50,000 |
 | RF-GEN | ETCH+CVD | $45,000 | 4 | 5 | +45,000 |
-| LIT-GASMOD | LITHO | $40,000 | 2 | 3 | +40,000 |
 | VAC-DRY | ETCH+CVD+IMPLANT+PVD | $20,000 | 4 | 6 | +40,000 |
 | EFEM-ROBOT | ETCH+CVD+PVD+CMP+METRO | $38,000 | 4 | 5 | +38,000 |
-| VAC-TURBO | LITHO+ETCH+PVD | $32,000 | 4 | 5 | +32,000 |
 | CVD-SHOWER | CVD | $15,000 | 5 | 7 | +30,000 |
-| IMP-SOURCE | IMPLANT | $30,000 | 4 | 5 | +30,000 |
-| CTRL-PC | LITHO+IMPLANT+ETCH+CVD+PVD+CMP+WET+METRO | $8,000 | 3 | 6 | +24,000 |
 | RF-MATCH | ETCH+CVD | $22,000 | 3 | 4 | +22,000 |
-| ETCH-RING | ETCH | $3,000 | 10 | 14 | +12,000 |
-| GAS-MFC | ETCH+CVD | $2,500 | 4 | 8 | +10,000 |
+| ETCH-RING | ETCH | $3,000 | 10 | 16 | +18,000 |
+| CTRL-PC | LITHO+IMPLANT+ETCH+CVD+PVD+CMP+WET+METRO | $8,000 | 3 | 5 | +16,000 |
 | CMP-COND | CMP | $6,000 | 2 | 3 | +6,000 |
+| GAS-MFC | ETCH+CVD | $2,500 | 4 | 6 | +5,000 |
 | WET-PUMP | WET | $5,000 | 4 | 5 | +5,000 |
 | CMP-SLURRY | CMP | $4,000 | 3 | 4 | +4,000 |
 | WET-ROBOT | WET | $35,000 | 2 | 1 | -35,000 |
@@ -56,13 +58,13 @@
 
 ## Real demand: carparts backtest (lead time 2 months)
 
-Series: 2674 (2509 complete), 51 months. Overdispersed (variance > mean): 89%; median variance/mean 1.60; median share of months with zero demand 78%. Mean demand per month: training 1,383, test 1,071.
+Series: 2674 (2509 complete), 51 months. Overdispersed (variance > mean): 89%; median variance/mean 1.60; median share of months with zero demand 78%. Mean demand per month: training 1,383, test 1,071. Parts planned: 2,246 (complete series with at least 3 units of demand in the 33 training months). "Delivered" pools units over all parts, so fast movers weigh most; "parts meeting target" counts each part once.
 
-| Promised fill rate | Poisson delivered | Neg. binomial delivered | Empirical delivered | Poisson stock | Neg. binomial stock |
-| --- | --- | --- | --- | --- | --- |
-| 90% | 0.710 | 0.833 | 0.827 | 9,122 | 12,947 |
-| 95% | 0.749 | 0.880 | 0.843 | 10,366 | 15,637 |
-| 99% | 0.815 | 0.941 | 0.855 | 12,973 | 22,095 |
+| Promised fill rate | Poisson delivered | Neg. binomial delivered | Empirical delivered | Poisson stock | Neg. binomial stock | Poisson: parts meeting target | Neg. binomial: parts meeting target |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 90% | 0.710 | 0.833 | 0.827 | 9,122 | 12,947 | 74% | 83% |
+| 95% | 0.749 | 0.880 | 0.843 | 10,366 | 15,637 | 76% | 86% |
+| 99% | 0.815 | 0.941 | 0.855 | 12,973 | 22,095 | 82% | 93% |
 
 ## Frontier: simulated line-down cost $/yr at each spares budget (60 runs)
 
@@ -96,48 +98,75 @@ Same fill-rate target on every part:
 | Fill rate 95% | never | $2.98M | $3.24M | $0k | 0.0 | $3.83M |
 | Fill rate 95% | whenever a tool waits | $2.98M | $2.56M | $14k | 1.7 | $3.17M |
 | Fill rate 95% | only if this wait already costs more than the premium | $2.98M | $2.73M | $2k | 0.2 | $3.33M |
-| Slack-aware, calibrated | never | $3.46M | $2.33M | $0k | 0.0 | $3.02M |
-| Slack-aware, calibrated | whenever a tool waits | $3.46M | $2.29M | $15k | 1.2 | $3.00M |
-| Slack-aware, calibrated | only if this wait already costs more than the premium | $3.46M | $2.31M | $0k | 0.0 | $3.00M |
-| Lean (60% of recommended $) | never | $2.08M | $5.20M | $0k | 0.0 | $5.61M |
-| Lean (60% of recommended $) | whenever a tool waits | $2.08M | $3.61M | $96k | 6.8 | $4.12M |
-| Lean (60% of recommended $) | only if this wait already costs more than the premium | $2.08M | $4.19M | $12k | 0.7 | $4.62M |
+| Slack-aware, Poisson | never | $3.79M | $2.30M | $0k | 0.0 | $3.05M |
+| Slack-aware, Poisson | whenever a tool waits | $3.79M | $2.27M | $14k | 1.0 | $3.05M |
+| Slack-aware, Poisson | only if this wait already costs more than the premium | $3.79M | $2.29M | $0k | 0.0 | $3.04M |
+| Lean (60% of the recommended $) | never | $2.27M | $3.79M | $0k | 0.0 | $4.25M |
+| Lean (60% of the recommended $) | whenever a tool waits | $2.27M | $2.85M | $91k | 6.5 | $3.40M |
+| Lean (60% of the recommended $) | only if this wait already costs more than the premium | $2.27M | $3.27M | $9k | 0.6 | $3.73M |
 
 ## Stress tests: plans made on base assumptions, total $/yr in a different world (200 runs)
 
-| World | Fill rate 95% | Criticality 99/90 | METRIC (every tool-hour costs) | Slack-aware, calibrated | Slack-aware, calibrated, disruption-hedged | Recommended vs fill 95% |
-| --- | --- | --- | --- | --- | --- | --- |
-| Base case | $3.83M | $3.31M | $3.17M | $3.02M | $3.04M | -796k ± 167k |
-| Supplier disruption (new-buy lead x2.5 for 1 year) | $11.65M | $13.36M | $3.20M | $8.87M | $3.53M | -8,115k ± 459k |
-| No slack in any tool group | $8.98M | $9.93M | $6.97M | $7.97M | $7.89M | -1,092k ± 208k |
-| Downtime cost is half the plan's figure | $2.21M | $1.98M | $2.03M | $1.86M | $1.89M | -327k ± 83k |
-| Downtime cost is twice the plan's figure | $7.07M | $5.98M | $5.44M | $5.34M | $5.34M | -1,733k ± 334k |
+| World | Fill rate 95% | Criticality 99/90 | METRIC (every tool-hour costs) | Slack-aware, Poisson | Slack-aware, calibrated | Slack-aware, calibrated, disruption-hedged | Recommended vs fill 95% | Calibrated vs Poisson | Hedged vs Poisson |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Base case | $3.83M | $3.31M | $3.17M | $3.05M | $3.02M | $3.04M | -780k ± 167k | -35k ± 11k | -16k ± 6k |
+| Supplier disruption (new-buy lead x2.5 for 1 year) | $11.65M | $13.36M | $3.20M | $3.18M | $8.87M | $3.53M | -8,463k ± 453k | +5,686k ± 194k | +347k ± 55k |
+| Short, sharp disruption (new-buy lead x4 for 6 months) | $16.68M | $17.32M | $5.97M | $6.83M | $13.23M | $8.66M | -9,851k ± 569k | +6,398k ± 145k | +1,826k ± 104k |
+| Repair turnaround twice the plan's figure | $7.04M | $5.28M | $3.29M | $3.47M | $3.84M | $3.56M | -3,569k ± 328k | +375k ± 71k | +90k ± 41k |
+| Parts wear out 30% faster than planned | $7.66M | $7.17M | $4.24M | $4.23M | $4.63M | $4.21M | -3,429k ± 293k | +395k ± 46k | -20k ± 24k |
+| No slack in any tool group | $8.98M | $9.93M | $6.97M | $7.90M | $7.97M | $7.89M | -1,077k ± 209k | +69k ± 26k | -16k ± 8k |
+| Downtime cost is half the plan's figure | $2.21M | $1.98M | $2.03M | $1.91M | $1.86M | $1.89M | -309k ± 84k | -50k ± 6k | -18k ± 3k |
+| Downtime cost is twice the plan's figure | $7.07M | $5.98M | $5.44M | $5.35M | $5.34M | $5.34M | -1,722k ± 334k | -6k ± 22k | -12k ± 12k |
 
-## Sensitivity (100 runs per row)
+The hedged plan was designed after seeing the x2.5 disruption; the x4 six-month disruption, slow repair and faster wear-out were not used in any plan's design.
+
+## Stress tests with the edge ring held at 16 in every plan (as if planned from the PM schedule)
+
+| World | Slack-aware, Poisson | Slack-aware, calibrated | Slack-aware, calibrated, disruption-hedged | Calibrated vs Poisson |
+| --- | --- | --- | --- | --- |
+| Base case | $3.05M | $3.02M | $3.04M | -32k ± 11k |
+| Supplier disruption (new-buy lead x2.5 for 1 year) | $3.18M | $3.37M | $3.13M | +183k ± 52k |
+| Short, sharp disruption (new-buy lead x4 for 6 months) | $6.83M | $7.25M | $6.80M | +413k ± 102k |
+
+## Sensitivity: recommended plan (slack-aware, Poisson) vs fill rate 95%, re-planned per row (200 runs per row; same-$ column re-allocated with the calibrated model)
 
 | Factor | x | Fill 95% spares | Recommended spares | Total saving $/yr | Line-down saving at same $ |
 | --- | --- | --- | --- | --- | --- |
-| downtime cost | 0.25 | $2.98M | $2.91M | 221k ± 68k | 216k ± 68k |
-| downtime cost | 0.5 | $2.98M | $3.35M | 430k ± 134k | 433k ± 136k |
-| downtime cost | 1.0 | $2.98M | $3.46M | 966k ± 272k | 866k ± 273k |
-| downtime cost | 2.0 | $2.98M | $3.65M | 2,027k ± 544k | 1,731k ± 546k |
-| downtime cost | 4.0 | $2.98M | $3.80M | 4,239k ± 1,111k | 3,462k ± 1,092k |
-| lead time | 0.5 | $2.47M | $2.57M | 143k ± 51k | 135k ± 41k |
-| lead time | 1.0 | $2.98M | $3.46M | 966k ± 272k | 866k ± 273k |
-| lead time | 1.5 | $3.45M | $4.12M | 1,240k ± 434k | 889k ± 304k |
-| lead time | 2.0 | $4.29M | $4.81M | 1,056k ± 360k | 906k ± 310k |
-| holding rate | 0.1 | $2.98M | $3.65M | 1,014k ± 272k | 866k ± 273k |
-| holding rate | 0.2 | $2.98M | $3.46M | 966k ± 272k | 866k ± 273k |
-| holding rate | 0.3 | $2.98M | $3.46M | 917k ± 272k | 866k ± 273k |
+| downtime cost | 0.25 | $2.98M | $3.25M | 155k ± 42k | 185k ± 41k |
+| downtime cost | 0.5 | $2.98M | $3.56M | 348k ± 83k | 370k ± 82k |
+| downtime cost | 1.0 | $2.98M | $3.79M | 780k ± 167k | 740k ± 163k |
+| downtime cost | 2.0 | $2.98M | $4.25M | 1,703k ± 354k | 1,481k ± 327k |
+| downtime cost | 4.0 | $2.98M | $4.46M | 3,631k ± 708k | 2,961k ± 653k |
+| lead time | 0.5 | $2.47M | $2.70M | 105k ± 33k | 122k ± 29k |
+| lead time | 1.0 | $2.98M | $3.79M | 780k ± 167k | 740k ± 163k |
+| lead time | 1.5 | $3.45M | $4.80M | 1,138k ± 260k | 697k ± 190k |
+| lead time | 2.0 | $4.29M | $5.69M | 857k ± 201k | 752k ± 192k |
+| holding rate | 0.1 | $2.98M | $4.25M | 851k ± 177k | 740k ± 163k |
+| holding rate | 0.2 | $2.98M | $3.79M | 780k ± 167k | 740k ± 163k |
+| holding rate | 0.3 | $2.98M | $3.59M | 743k ± 167k | 740k ± 163k |
 
 ## Planning from 3 years of maintenance records (10 histories, 100 runs each)
 
-| Plan | Histories | Spares $ (range) | Total $/yr (mean) | Extra cost vs oracle $/yr (mean, worst) |
+| Plan | Spares $ (range) | Total $/yr (mean) | vs same method with true values (mean, worst) | vs best true-value plan (mean) |
 | --- | --- | --- | --- | --- |
-| Oracle (true parameters) | 1 | $3.46M | $3.03M | +0k, +0k |
-| Weibull fit, calibrated | 10 | $3.17M–$3.66M | $3.21M | +175k, +540k |
-| Weibull fit, calibrated, disruption-hedged | 10 | $3.41M–$3.90M | $3.12M | +89k, +538k |
-| Weibull fit, Poisson | 10 | $3.59M–$4.03M | $3.14M | +110k, +544k |
-| MTBF only (exponential), Poisson | 10 | $3.59M–$4.19M | $3.15M | +121k, +544k |
+| Weibull fit, calibrated | $3.17M–$3.66M | $3.21M | +175k, +540k | +175k |
+| Weibull fit, calibrated, disruption-hedged | $3.41M–$3.90M | $3.12M | +71k, +520k | +89k |
+| Weibull fit, Poisson | $3.59M–$4.03M | $3.14M | +82k, +516k | +110k |
+| MTBF only (exponential), Poisson | $3.59M–$4.19M | $3.15M | +92k, +516k | +121k |
 
-Fit columns: sku, failures, orders, life_model, shape, true_shape, scale_h, true_scale_h, mean_life_h, true_mean_life_h, lead_days, true_lead_days, repair_tat_days, true_repair_tat_days, ber_prob, true_ber_prob, history_seed
+True-value plans on the same runs: calibrated $3.03M, hedged $3.05M, poisson $3.06M.
+
+## Readiness: hours a year each group runs below the capacity it needs (calibrated model)
+
+| Group | Tools (slack) | Fill rate 95% | METRIC (every tool-hour costs) | Slack-aware, Poisson | Slack-aware, calibrated | Unlimited spares |
+| --- | --- | --- | --- | --- | --- | --- |
+| LITHO | 4 (0) | 148 | 90 | 90 | 90 | 89 |
+| IMPLANT | 3 (0) | 193 | 185 | 185 | 186 | 184 |
+| ETCH | 10 (1) | 44 | 16 | 18 | 19 | 16 |
+| CVD | 8 (1) | 12 | 4 | 5 | 5 | 4 |
+| PVD | 6 (1) | 4 | 1 | 2 | 2 | 1 |
+| CMP | 5 (1) | 3 | 1 | 1 | 1 | 0 |
+| WET | 6 (2) | 0 | 0 | 1 | 1 | 0 |
+| METRO | 6 (2) | 0 | 0 | 4 | 4 | 0 |
+
+A group is below capacity when more tools are down than its slack. 'Unlimited spares' is the floor set by hands-on swap time. Model estimates, not simulated hours.

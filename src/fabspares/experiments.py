@@ -23,12 +23,16 @@ CALIBRATION_YEARS = 20.0
 EVAL_SEEDS = range(0, 200)              # 200 runs x 5 years, after a 2-year warm-up
 EVAL_YEARS = 5.0
 
-# planning assumption for supply shocks: new-buy lead times double, 10% of the time
-# (the stress test then uses x2.5, harsher than planned)
+# planning assumption for the hedged variant: new-buy lead times double, 10% of the time
+# (added after the stress test exposed the calibrated plan; judged on shocks not used in its design)
 DISRUPTION_WEIGHT = 0.10
 DISRUPTION_LEAD_MULT = 2.0
 
-RECOMMENDED = "Slack-aware, calibrated, disruption-hedged"
+# The plan to buy: slack-aware with Poisson pipelines. In normal supply the calibrated
+# plans cost about $20-35k a year less; in the supply and repair shocks tested, the Poisson
+# plan's extra wear-out stock is worth $0.1-6M a year more (README section 6). The calibrated
+# model is used to forecast cost and to allocate a capped budget.
+RECOMMENDED = "Slack-aware, Poisson"
 BASELINE = "Fill rate 95%"
 POLICY_ORDER = [
     "Fill rate 95%",

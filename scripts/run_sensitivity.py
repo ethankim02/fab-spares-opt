@@ -1,15 +1,20 @@
-"""How the recommendation and its saving move with downtime cost and lead time (simulated)."""
+"""How the recommended plan (slack-aware, Poisson) and its saving move with downtime cost,
+lead time and holding rate (simulated, same 200 runs as the benchmark).
+
+The same-budget column re-allocates the fill-rate plan's own dollars with the calibrated
+model, which spends a capped budget better.
+"""
 import time
 
 import _common  # noqa: F401
 import pandas as pd
 
 from fabspares.catalog import load_catalog
-from fabspares.experiments import RESULTS, calibrated_analytic, evaluate, mean_ci
+from fabspares.experiments import EVAL_SEEDS, RESULTS, calibrated_analytic, evaluate, mean_ci
 from fabspares.metric import Analytic
 from fabspares.optimize import fill_rate_policy, marginal_analysis
 
-SEEDS = range(0, 100)
+SEEDS = EVAL_SEEDS
 t0 = time.time()
 base = load_catalog()
 rows = []
@@ -25,7 +30,7 @@ for kind, mults in (("downtime cost", [0.25, 0.5, 1.0, 2.0, 4.0]), ("lead time",
         an = Analytic(cat)
         anc = calibrated_analytic(cat, seeds=range(1000, 1050))
         fill = fill_rate_policy(an, 0.95)
-        rec = marginal_analysis(anc, "slack").stock
+        rec = marginal_analysis(an, "slack").stock
         same = marginal_analysis(anc, "slack", budget=an.investment(fill)).stock
         a = evaluate(cat, fill, SEEDS, label="fill")
         b = evaluate(cat, rec, SEEDS, label="rec")

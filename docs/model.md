@@ -51,8 +51,11 @@ when the best saving per dollar falls below the holding rate. With a budget, sto
 at the budget instead. The slack term makes the objective non-convex in a single part (the first
 spare of a part used only by a slack group can save almost nothing), so greedy
 is not guaranteed optimal. Two checks: on a small catalog the tests compare it
-with brute force, and on the full catalog a local search over +1, −1 and swap
-moves finds no improving move from the recommended plan (`fabspares.optimize.local_search`).
+with brute force, and on the full catalog a local search over ±1, ±2 and swap moves finds no
+improving move from the Poisson, the calibrated or the hedged plan
+(`fabspares.optimize.local_search`). The ±2 moves are there because of the
+non-convexity: a first spare that saves almost nothing can hide a second that
+saves a lot.
 
 **METRIC baseline.** The same greedy with "every waiting tool-hour costs c_g",
 i.e. no slack. This is the textbook system approach.
@@ -72,8 +75,10 @@ stock it does not need.
 
 The **calibrated planner** replaces each part's Poisson pipeline with the
 distribution measured in a long simulation with ample stock (100 runs × 20
-years = 2,000 fab-years). Under one-for-one replenishment the pipeline does not
-depend on S, so one run serves every stock level. The measured histogram is
+years = 2,000 fab-years). Under one-for-one replenishment the pipeline depends on
+S only through downtime (a tool waiting for a part does not age its other parts,
+so demand slows slightly when stock is short), so one run serves every stock
+level to a good approximation; the model check below bounds the error. The measured histogram is
 smoothed by matching its mean and variance (binomial when the variance is below
 the mean, negative binomial above), because a raw histogram is noisiest in the
 tail, which is exactly where stocking decisions are made.
@@ -81,19 +86,46 @@ tail, which is exactly where stocking decisions are made.
 For the fill-rate 95% plan, the Poisson model predicts $4.66M/yr of line-down
 cost; the simulator measures $3.24M; the calibrated model predicts $3.26M.
 
-## 3b. Supply-shock scenario
+## 3b. Supply shocks and which plan to buy
 
 The calibrated plan is tuned to normal supply. Stress-testing it with a year of
 2.5× new-buy lead times exposed a weakness: consumables that are bought new every
 time (the etch edge ring) are stocked to cover a short, regular pipeline and run
-out when lead times stretch. The recommended planner therefore minimizes expected
-cost over two fab-wide scenarios: normal supply with weight 0.9, and new-buy lead
-times × 2 with weight 0.1, each with its own simulated pipelines
-(`fabspares.metric.ScenarioAnalytic`, `fabspares.experiments.hedged_analytic`).
-Because a shock hits every part at once, the expectation is taken over each
-group's whole down-tool distribution, not part by part; since the group cost is
-linear in that distribution, mixing the scenario distributions is exact. The
-weights and the × 2 are assumptions; the stress test uses × 2.5.
+out when lead times stretch. The binomial fit to the ring's pipeline has hard
+support (it gives zero probability to more than 11 rings in resupply), which is
+right in steady state and wrong in a shock. The Poisson planner, by overstating
+the spread, keeps 16 rings instead of 10, and that accidental buffer is worth
+$5.7M a year averaged over a 5-year run with one shock year (about $28M over the
+run).
+
+Most of that gap is the ring, and a fab would plan rings from the PM schedule
+through MRP rather than as run-to-failure spares. With the ring held at 16 in
+every plan (`scripts/run_stress_consumables.py`), the calibrated plan still loses
+to the Poisson plan in a shock, by about $0.2M a year (× 2.5 for a year) and
+$0.4M (× 4 for six months): smaller, but the same direction.
+
+I tried to recover the buffer inside the calibrated model with a second planning
+scenario: normal supply with weight 0.9, new-buy lead times × 2 with weight 0.1,
+each with its own simulated pipelines (`fabspares.metric.ScenarioAnalytic`,
+`fabspares.experiments.hedged_analytic`). Because a shock hits every part at
+once, the expectation is taken over each group's whole down-tool distribution,
+not part by part. Since the group cost is linear in that distribution, mixing the
+scenario distributions gives the exact weighted cost of the two **steady
+states**. A real shock is short and transient: the fab enters it with stock and
+orders already in flight, and leaves it with a backlog. So the mixture is an
+approximation of a shock, judged by simulation like everything else.
+
+This scenario was added after the stress test exposed the edge-ring weakness, so
+the × 2.5 test is not a fair test of it. On shocks never used in any plan's
+design (× 4 lead times for six months, repairs twice as slow, parts wearing out
+30% faster), the hedged plan beat the plain calibrated plan but still lost to
+the Poisson plan with × 4 lead times and with slow repairs, and tied with faster
+wear-out (README section 6). The recommended
+plan is therefore the slack-aware plan with Poisson pipelines; the calibrated
+model is used to forecast its cost and to allocate a capped budget, where it is
+clearly better (README section 2). Choosing the scenario weight and size from
+data (for example from supplier lead-time history) would be the way to make the
+hedge competitive; here they are assumptions.
 
 ## 4. Simulator
 
@@ -159,6 +191,15 @@ compare the fill rate delivered with the one promised.
 - Slack is fixed; in practice it depends on the product mix and WIP.
 - Cannibalization (taking a part from a down tool) is not modeled; it would
   favor the slack-aware plan further.
-- Preventive replacements are not modeled; parts run to failure.
+- Preventive replacements are not modeled; parts run to failure. This matters
+  most for consumables (edge rings, showerheads, ion sources, CMP pads and
+  conditioners): fabs replace them on RF-hours or wafer counts and plan them
+  with MRP in lots, so their demand is close to deterministic and should come
+  from the PM schedule, not a failure model. The one-for-one, run-to-failure
+  treatment here is right for the repairable, failure-driven parts (stages,
+  robots, generators, pumps, boards) and only a stand-in for consumables.
+- No lot sizing or minimum order quantities; no OEM consignment stock or
+  service contracts; no repair yield or no-fault-found returns; no
+  obsolescence or last-time buys.
 - The car-parts data are monthly and from another industry; they test the
   demand-model question, not fab lifetimes.

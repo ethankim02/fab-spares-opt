@@ -50,7 +50,7 @@ running at the end of the log):
 | sku | yes | part |
 | run_hours | yes | run hours on the unit at removal (or at the end of the log if censored) |
 | censored | yes | 1 if the unit had not failed when the log ended |
-| run_hours_at_log_start | no | run hours already on the unit when the log began (left truncation); 0 if installed during the log |
+| run_hours_at_log_start | no | run hours already on the unit when the log began (left truncation); 0 if installed during the log; leave blank if the unit predates the log and its hours then are unknown (many CMMS exports lack install dates). Blank rows are dropped from the life fit rather than counted from zero, which would make lives look too short; the fit report counts them |
 
 **Purchase orders** (one row per repair order or new buy):
 

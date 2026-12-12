@@ -1,10 +1,17 @@
 """Measure each part's resupply-pipeline distribution in simulation.
 
-Under one-for-one replenishment the number of units in resupply does not depend
-on how many spares sit on the shelf (only, slightly, on how often tools are
-down), so one run with ample stock gives the pipeline distribution for every
-stock level. Feeding it to the analytic model replaces Palm's Poisson
-assumption, which overstates the tail for wear-out parts.
+Under one-for-one replenishment the number of units in resupply depends on the
+shelf stock only through tool downtime: a tool waiting for a part does not age
+its other parts, so demand slows a little when stock is short. One run with ample
+stock therefore gives the pipeline distribution for every stock level to a good
+approximation (the model check in the benchmark, predicted vs simulated line-down
+cost, is within 1-2% for the plans that matter). Feeding it to the analytic model
+replaces Palm's Poisson assumption, which overstates the tail for wear-out parts.
+
+The two-moment smoothing has hard support when the fit is binomial: it gives zero
+probability to more than n units in resupply (n = 11 for the edge ring). That is
+reasonable in steady state and wrong under a supply shock, which is one reason
+for the separate disruption scenario (metric.ScenarioAnalytic).
 """
 from __future__ import annotations
 

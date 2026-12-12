@@ -3,7 +3,8 @@
 For each of 10 independent 3-year maintenance histories (work orders and
 purchase orders logged by the simulator under the criticality policy), fit
 lives and lead times, plan, and judge the plan in the true fab. The oracle plan
-uses the true parameters. This measures what estimation error costs.
+uses the true parameters (one unhedged, one hedged, so each fitted plan has a
+like-for-like comparison). This measures what estimation error costs.
 """
 import time
 
@@ -28,6 +29,11 @@ rows, fits = [], []
 base = evaluate(cat, oracle, EVAL, label="Oracle (true parameters)")
 base["history_seed"] = -1
 rows.append(base)
+# the fair comparison for the hedged fitted plan is the hedged plan made with the true values
+oracle_h = marginal_analysis(hedged_analytic(anc, seeds=range(1000, 1040)), "slack").stock
+base_h = evaluate(cat, oracle_h, EVAL, label="Oracle, disruption-hedged (true parameters)")
+base_h["history_seed"] = -2
+rows.append(base_h)
 for h in HISTORY_SEEDS:
     sim = FabSim(cat, current, h, SimConfig(years=HISTORY_YEARS, warmup_years=0.0, record=True))
     sim.run()
