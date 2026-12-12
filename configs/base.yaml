@@ -1,0 +1,42 @@
+# Base case. Every number here is an input, not a measurement, except where
+# the comment says it comes from SECOM.
+
+data:
+  raw_dir: data/raw
+
+# ---- How SECOM yield-fail events become spare-part demand (ASSUMPTIONS) ----
+mapping:
+  # A1. Fail lots closer together than this are one excursion (one root cause).
+  merge_window_h: 4
+  # A2. Probability that an excursion is fixed by swapping a spare part
+  #     (the rest are fixed by recipe / adjustment / cleaning, no part used).
+  p_replace: 0.5
+  # A3. Which part family is replaced: the anonymized SECOM sensors are split
+  #     into this many contiguous column blocks, and the excursion is charged
+  #     to the block whose sensors deviate most from passing lots ("max_z"),
+  #     or to a uniformly random family ("uniform").
+  n_families: 3
+  attribution: max_z
+  # A4. Each replacement consumes one unit.
+
+demand:
+  model: bootstrap        # "bootstrap" (resample 7-day blocks of SECOM days) or "poisson"
+  block_days: 7
+
+leadtime:                 # synthetic: no public lead-time data for these parts
+  dist: lognormal
+  median_days: 14
+  cv: 0.5
+
+costs:
+  part_cost: [25000, 10000, 4000]   # $ per unit for families F1, F2, F3 (assumed)
+  holding_rate_per_year: 0.25       # of part cost
+  order_cost: 500                   # $ per purchase order
+  line_down_per_hour: 5000          # $ per hour a tool waits for a missing part
+  mttr_hours: 6                     # swap time when the part is on the shelf (same for every policy)
+
+simulation:
+  horizon_days: 730
+  warmup_days: 180
+  replications: 500
+  seed: 2026

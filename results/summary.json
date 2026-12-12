@@ -1,0 +1,28 @@
+{
+  "lots": 1567,
+  "fail_lots": 104,
+  "first": "2008-07-19 11:55:00",
+  "last": "2008-10-17 06:07:00",
+  "days": 91,
+  "excursions": 71,
+  "excursions_per_family": [
+    19,
+    18,
+    34
+  ],
+  "dispersion_daily_excursions": 1.133646322378717,
+  "dispersion_daily_fail_lots": 2.1305555555555555,
+  "replacements_per_year": [
+    38.104395604395606,
+    36.098901098901095,
+    68.18681318681318
+  ],
+  "mean_leadtime_days": 15.652475842498529,
+  "replications": 500,
+  "robust_S": [
+    12,
+    11,
+    19
+  ],
+  "runtime_s": 429.2
+}
