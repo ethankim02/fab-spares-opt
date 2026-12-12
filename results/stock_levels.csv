@@ -1,0 +1,27 @@
+sku,name,unit_cost,groups,critical,Fill rate 95%,Criticality 99/90,METRIC (every tool-hour costs),"Slack-aware, Poisson","Slack-aware, calibrated","Slack-aware, calibrated, disruption-hedged","Slack-aware, calibrated, same $ as fill rate 95%"
+LIT-RSTAGE,Reticle stage linear motor,180000.0,LITHO,True,2,3,3,3,3,3,2
+LIT-IFBOARD,Interferometer control board,25000.0,LITHO,True,2,3,4,4,4,5,4
+LIT-GASMOD,Light-source gas module,40000.0,LITHO,True,2,3,4,4,3,3,3
+LIT-ROBOT,Scanner wafer-handler robot,60000.0,LITHO,True,2,3,3,3,3,3,3
+VAC-TURBO,Turbo-molecular pump,32000.0,LITHO+ETCH+PVD,True,4,5,6,6,5,5,5
+VAC-DRY,Dry vacuum pump,20000.0,ETCH+CVD+IMPLANT+PVD,True,4,5,6,6,5,6,5
+RF-GEN,13.56 MHz RF generator,45000.0,ETCH+CVD,False,4,4,6,5,5,5,4
+RF-MATCH,RF match network,22000.0,ETCH+CVD,False,3,3,5,4,4,4,4
+ETCH-ESC,Electrostatic chuck,95000.0,ETCH,False,5,5,8,7,6,7,5
+ETCH-RING,Edge ring kit (consumable),3000.0,ETCH,False,10,9,17,16,10,14,10
+GAS-MFC,Mass flow controller,2500.0,ETCH+CVD,False,4,3,7,6,6,8,6
+EFEM-ROBOT,Atmospheric wafer-handling robot,38000.0,ETCH+CVD+PVD+CMP+METRO,False,4,4,7,5,5,5,5
+CVD-HEATER,Heater pedestal,70000.0,CVD,False,4,3,5,4,4,4,3
+CVD-SHOWER,Showerhead,15000.0,CVD,False,5,4,8,7,6,7,6
+PVD-MAGNET,Magnetron assembly,28000.0,PVD,False,3,2,4,3,3,3,2
+PVD-CRYO,Cryopump,25000.0,PVD,False,2,2,3,2,2,2,2
+PVD-DCPS,DC power supply,35000.0,PVD,False,2,2,3,2,2,2,2
+CMP-HEAD,Polishing head,40000.0,CMP,False,3,3,4,3,3,3,2
+CMP-COND,Pad conditioner motor,6000.0,CMP,False,2,2,4,3,2,3,2
+CMP-SLURRY,Slurry delivery pump,4000.0,CMP,False,3,2,5,4,4,4,4
+IMP-SOURCE,Ion source assembly,30000.0,IMPLANT,True,4,5,7,7,4,5,4
+IMP-HVPS,High-voltage power supply,80000.0,IMPLANT,True,2,2,2,2,2,2,2
+WET-PUMP,Chemical recirculation pump,5000.0,WET,False,4,3,6,5,4,5,5
+WET-ROBOT,Wet-bench transfer robot,35000.0,WET,False,2,2,3,1,1,1,0
+MET-SOURCE,Metrology light source,50000.0,METRO,False,3,2,3,1,1,1,1
+CTRL-PC,Tool controller computer,8000.0,LITHO+IMPLANT+ETCH+CVD+PVD+CMP+WET+METRO,True,3,4,6,5,5,6,5
