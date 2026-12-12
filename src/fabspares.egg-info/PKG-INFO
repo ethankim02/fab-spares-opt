@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: fabspares
+Version: 0.1.0
+Summary: Spare-parts stocking for a fab: line-down cost, tool-group slack, lead times and a discrete-event check
+Requires-Python: >=3.10
+Requires-Dist: numpy>=1.26
+Requires-Dist: scipy>=1.11
+Requires-Dist: pandas>=2.1
+Provides-Extra: all
+Requires-Dist: matplotlib>=3.8; extra == "all"
+Requires-Dist: pyreadr>=0.5; extra == "all"
+Requires-Dist: streamlit>=1.45; extra == "all"
+Requires-Dist: pytest>=8; extra == "all"
