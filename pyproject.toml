@@ -1,0 +1,22 @@
+[project]
+name = "fabspares"
+version = "0.1.0"
+description = "Spare-parts stocking for a fab: line-down cost, tool-group slack, lead times and a discrete-event check"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "pandas>=2.1"]
+
+[project.optional-dependencies]
+all = ["matplotlib>=3.8", "pyreadr>=0.5", "streamlit>=1.45", "pytest>=8"]
+
+[project.scripts]
+fabspares = "fabspares.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

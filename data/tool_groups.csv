@@ -1,0 +1,9 @@
+group,name,n_tools,slack_tools,downtime_cost_per_hour,note
+LITHO,Lithography scanners,4,0,12000,Constraint step: every scanner hour lost is a lost wafer-pass
+IMPLANT,Ion implanters,3,0,6000,Few tools and no spare capacity
+ETCH,Plasma etch,10,1,4000,One tool of slack before output drops
+CVD,Chemical vapor deposition,8,1,3500,One tool of slack
+PVD,Physical vapor deposition,6,1,3000,One tool of slack
+CMP,Chemical mechanical planarization,5,1,3000,One tool of slack
+WET,Wet clean benches,6,2,1500,Two tools of slack
+METRO,Metrology,6,2,1000,Two tools of slack; lots can be sampled elsewhere

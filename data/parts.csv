@@ -1,0 +1,27 @@
+sku,name,unit_cost,weibull_shape,weibull_scale_h,repairable,repair_tat_days,ber_prob,lead_days_median,lead_cv,swap_hours,expedite_prob,expedite_days,expedite_premium_frac
+LIT-RSTAGE,Reticle stage linear motor,180000,2.0,45000,1,60,0.20,140,0.35,18,0.5,4,0.35
+LIT-IFBOARD,Interferometer control board,25000,1.0,30000,0,0,0.00,45,0.40,6,0.8,2,0.25
+LIT-GASMOD,Light-source gas module,40000,2.5,15000,0,0,0.00,30,0.30,8,0.8,2,0.25
+LIT-ROBOT,Scanner wafer-handler robot,60000,1.5,25000,1,45,0.15,90,0.35,10,0.6,3,0.30
+VAC-TURBO,Turbo-molecular pump,32000,2.5,18000,1,28,0.10,35,0.30,5,0.8,2,0.25
+VAC-DRY,Dry vacuum pump,20000,2.2,20000,1,21,0.10,28,0.30,4,0.9,1,0.20
+RF-GEN,13.56 MHz RF generator,45000,1.2,22000,1,30,0.10,56,0.35,4,0.7,2,0.25
+RF-MATCH,RF match network,22000,1.0,35000,1,30,0.10,42,0.35,4,0.7,2,0.25
+ETCH-ESC,Electrostatic chuck,95000,3.0,12000,1,45,0.30,150,0.40,16,0.4,5,0.40
+ETCH-RING,Edge ring kit (consumable),3000,4.0,1500,0,0,0.00,28,0.25,3,0.9,1,0.15
+GAS-MFC,Mass flow controller,2500,1.0,60000,0,0,0.00,21,0.30,3,0.9,1,0.15
+EFEM-ROBOT,Atmospheric wafer-handling robot,38000,1.5,30000,1,35,0.15,75,0.35,8,0.6,3,0.30
+CVD-HEATER,Heater pedestal,70000,2.8,16000,1,40,0.25,120,0.40,14,0.4,5,0.40
+CVD-SHOWER,Showerhead,15000,3.0,8000,0,0,0.00,60,0.30,8,0.7,3,0.25
+PVD-MAGNET,Magnetron assembly,28000,2.0,14000,1,30,0.15,70,0.35,8,0.6,3,0.30
+PVD-CRYO,Cryopump,25000,2.0,16000,1,21,0.10,35,0.30,6,0.8,2,0.25
+PVD-DCPS,DC power supply,35000,1.1,30000,1,35,0.10,60,0.35,4,0.7,2,0.25
+CMP-HEAD,Polishing head,40000,2.5,9000,1,30,0.15,56,0.35,6,0.7,2,0.25
+CMP-COND,Pad conditioner motor,6000,1.5,20000,0,0,0.00,30,0.30,4,0.9,1,0.15
+CMP-SLURRY,Slurry delivery pump,4000,2.0,12000,0,0,0.00,21,0.30,3,0.9,1,0.15
+IMP-SOURCE,Ion source assembly,30000,3.5,1200,1,14,0.10,42,0.30,6,0.8,2,0.25
+IMP-HVPS,High-voltage power supply,80000,1.0,40000,1,50,0.15,100,0.40,10,0.5,4,0.35
+WET-PUMP,Chemical recirculation pump,5000,2.0,15000,0,0,0.00,21,0.30,3,0.9,1,0.15
+WET-ROBOT,Wet-bench transfer robot,35000,1.5,30000,1,35,0.15,75,0.35,8,0.6,3,0.30
+MET-SOURCE,Metrology light source,50000,2.0,20000,1,40,0.20,90,0.35,8,0.6,3,0.30
+CTRL-PC,Tool controller computer,8000,1.0,50000,0,0,0.00,30,0.30,4,0.9,1,0.15
