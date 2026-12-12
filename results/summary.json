@@ -19,10 +19,17 @@
   ],
   "mean_leadtime_days": 15.652475842498529,
   "replications": 500,
-  "robust_S": [
-    12,
-    11,
-    19
-  ],
-  "runtime_s": 429.2
+  "robust": {
+    "minimax base stock": [
+      "base stock S=12",
+      "base stock S=12",
+      "base stock S=20"
+    ],
+    "minimax (s,S)": [
+      "(s,S)=(11,12)",
+      "(s,S)=(11,13)",
+      "(s,S)=(20,25)"
+    ]
+  },
+  "runtime_s": 803.2
 }

@@ -12,8 +12,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from fabspares.analysis import (Scenario, compare_policies, minimax_regret_base_stock,
-                                paired_ci, sensitivity)
+from fabspares.analysis import Scenario, compare_policies, paired_ci, robust_analysis, sensitivity
 from fabspares.config import ROOT, load_config, with_overrides
 from fabspares.data import load_labels
 from fabspares.reliability import dispersion_index, excursions
@@ -100,21 +99,18 @@ def main() -> None:
                          ignore_index=True)
         sens.to_csv(res / f"{prefix}sensitivity.csv", index=False)
 
-        # robust choice: the stock levels with the smallest worst-case regret
-        # over the data-mapping assumptions A1-A3 (picked on TUNE, scored on TEST)
+        # robust choices: smallest worst-case regret over the data-mapping
+        # assumptions A1-A3 (picked on TUNE, scored on TEST); regret is measured
+        # against the best (s,S) policy under each assumption
         mapping = [x for x in SETTINGS if x[1].startswith("mapping__")]
-        robust, _ = minimax_regret_base_stock(cfg, mapping, with_overrides)
-        both = []
-        for label, pols in (("base-case optimum", base_pols), ("minimax regret", robust)):
-            r = sensitivity(cfg, [("Base case", "mapping__p_replace", cfg["mapping"]["p_replace"])] + mapping,
-                            pols, with_overrides)
-            both.append(r.assign(policy=label))
-        rob = pd.concat(both, ignore_index=True)
+        fixed = {"base-case optimal base stock": base_pols,
+                 "base-case optimal (s,S)": {f: chosen[(f, "Cost-optimal (s,S)")] for f in range(log.n_families)}}
+        robust, rob = robust_analysis(cfg, mapping, with_overrides, fixed)
         rob.to_csv(res / f"{prefix}robust.csv", index=False)
-        summary["robust_S"] = [robust[f].S for f in range(log.n_families)]
-        print(rob.groupby(["policy", "group", "value"], sort=False)[["regret"]].sum().to_string())
-        print(sens.groupby(["group", "value"], sort=False)[["S_opt", "cost_opt", "regret"]]
-              .agg({"S_opt": lambda s: "/".join(map(str, s)), "cost_opt": "sum", "regret": "sum"}).to_string())
+        summary["robust"] = {k: [v[f].name for f in range(log.n_families)] for k, v in robust.items()}
+        print(rob.groupby(["policy"], sort=False)["regret"].agg(["max", "mean"]).to_string())
+        print(rob.pivot_table(index=["group", "value"], columns="policy", values="regret",
+                              aggfunc="sum", sort=False).round(0).to_string())
 
     summary["runtime_s"] = round(time.time() - t0, 1)
     (res / f"{prefix}summary.json").write_text(json.dumps(summary, indent=2))

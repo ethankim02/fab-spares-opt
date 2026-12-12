@@ -35,12 +35,13 @@ part costs thousands of dollars an hour and the supplier needs two weeks?*
    case costs **$2.4M a year**.
 3. **The error is asymmetric, so a robust choice is cheap.** Overestimating
    demand wastes holding cost (at most $44k a year in these runs).
-   Underestimating it means stockouts ($0.16M–$2.4M a year in these runs). Choosing the
-   stock levels that minimize the *worst-case* regret over the mapping
-   assumptions gives **12/11/19**. That costs $28k a year more than the
-   base-case optimum when the base case is right, and caps the loss at $80k a
-   year if any mapping assumption is wrong (the base-case levels risk up to
-   $2.43M). That is the levels I would recommend.
+   Underestimating it means stockouts ($0.16M–$2.4M a year in these runs).
+   The min-max policy **(11,12) / (11,13) / (20,25)** minimizes the
+   *worst-case* regret over the mapping assumptions. In the base case it costs
+   **$147k a year, the same as the base-case optimal base stock**. If a
+   mapping assumption is wrong, its loss is capped at $82k a year. The
+   base-case base-stock levels risk up to $2.49M, and the base-case (s,S)
+   policy up to $1.18M. This is the policy I would recommend.
 4. **Batching orders is worth about $22k a year; modeling clustering is
    not.** One-for-one replenishment places 142 purchase orders a year. A
    min-max (s,S) policy places 34, saving $21.7k ± 21.4k a year (95% CI, the
@@ -87,29 +88,56 @@ base-case levels 8/9/13 is measured on the same TEST replications (paired,
 
 ![sensitivity](docs/figures/sensitivity.png)
 
-| Assumption | Setting | Best levels F1/F2/F3 | Regret of keeping 8/9/13 ($/yr) | Regret of robust 12/11/19 ($/yr) |
-|---|---|---|---|---|
-| Base case | — | 8 / 9 / 13 | 0 | 28k ± 6k |
-| A2 share of excursions that use a part | 0.25 | 6 / 6 / 9 | 22k ± 2k | 58k ± 2k |
-| | 0.75 | 10 / 11 / 16 | 161k ± 33k | 11k ± 3k |
-| | 1.0 | 11 / 13 / 20 | 1,459k ± 122k | 8k ± 11k |
-| A1 merge window | 0 h | 14 / 10 / 23 | 2,433k ± 208k | 64k ± 23k |
-| | 1 h | 13 / 9 / 17 | 849k ± 106k | 12k ± 5k |
-| | 12 h | 7 / 6 / 9 | 16k ± 2k | 52k ± 2k |
-| | 24 h | 3 / 5 / 7 | 44k ± 2k | 80k ± 2k |
-| A3 family attribution | uniform | 10 / 9 / 12 | 40k ± 17k | 22k ± 3k |
-| Demand process | Poisson | 8 / 8 / 12 | 2k ± 2k | |
-| Lead time median | 7 d | 6 / 6 / 9 | 18k ± 3k | |
-| | 28 d | 12 / 13 / 19 | 1,145k ± 159k | |
-| Lead time CV | 0.25 | 8 / 9 / 13 | 0 | |
-| | 1.0 | 10 / 10 / 14 | 21k ± 18k | |
-| Line-down cost | $1k/h | 7 / 8 / 12 | 3k ± 2k | |
-| | $20k/h | 9 / 11 / 14 | 15k ± 18k | |
-| Holding rate | 15%/yr | 8 / 10 / 14 | 0 ± 2k | |
-| | 35%/yr | 8 / 9 / 13 | 0 | |
+| Assumption | Setting | Best levels F1/F2/F3 | Regret of keeping 8/9/13 ($/yr) |
+|---|---|---|---|
+| Base case | — | 8 / 9 / 13 | 0 |
+| A2 share of excursions that use a part | 0.25 | 6 / 6 / 9 | 22k ± 2k |
+| | 0.75 | 10 / 11 / 16 | 161k ± 33k |
+| | 1.0 | 11 / 13 / 20 | 1,459k ± 122k |
+| A1 merge window | 0 h | 14 / 10 / 23 | 2,433k ± 208k |
+| | 1 h | 13 / 9 / 17 | 849k ± 106k |
+| | 12 h | 7 / 6 / 9 | 16k ± 2k |
+| | 24 h | 3 / 5 / 7 | 44k ± 2k |
+| A3 family attribution | uniform | 10 / 9 / 12 | 40k ± 17k |
+| Demand process | Poisson | 8 / 8 / 12 | 2k ± 2k |
+| Lead time median | 7 d | 6 / 6 / 9 | 18k ± 3k |
+| | 28 d | 12 / 13 / 19 | 1,145k ± 159k |
+| Lead time CV | 0.25 | 8 / 9 / 13 | 0 |
+| | 1.0 | 10 / 10 / 14 | 21k ± 18k |
+| Line-down cost | $1k/h | 7 / 8 / 12 | 3k ± 2k |
+| | $20k/h | 9 / 11 / 14 | 15k ± 18k |
+| Holding rate | 15%/yr | 8 / 10 / 14 | 0 ± 2k |
+| | 35%/yr | 8 / 9 / 13 | 0 |
 
-The robust levels were chosen to minimize the worst regret over the A1–A3
-settings only, so the robust column is filled for those rows.
+### A robust choice over the mapping assumptions
+
+The four policies below are scored under each data-mapping assumption
+(A1–A3). Regret is measured against the best (s,S) policy for that assumption,
+which includes every base-stock level. Robust policies are chosen on the
+TUNE replications to minimize the worst-case regret, and scored on TEST
+(paired, 95% t-interval, $k per year summed over F1–F3).
+
+| Assumption | Setting | Base-case base stock 8 / 9 / 13 | Base-case (s,S) (8,10) / (9,14) / (14,23) | Robust base stock 12 / 12 / 20 | **Robust (s,S) (11,12) / (11,13) / (20,25)** |
+|---|---|---|---|---|---|
+| Base case | — | 22 ± 21 | 0 | 54 ± 21 | **22 ± 21** |
+| A2 share using a part | 0.25 | 29 ± 6 | 25 ± 6 | 69 ± 6 | **55 ± 6** |
+| | 0.75 | 210 ± 37 | 112 ± 37 | 63 ± 13 | **13 ± 14** |
+| | 1.0 | 1,545 ± 126 | 921 ± 129 | 81 ± 10 | **20 ± 11** |
+| A1 merge window | 0 h | 2,492 ± 210 | 1,178 ± 150 | 121 ± 26 | **74 ± 26** |
+| | 1 h | 888 ± 107 | 316 ± 63 | 54 ± 13 | **14 ± 13** |
+| | 12 h | 31 ± 5 | 22 ± 6 | 70 ± 6 | **53 ± 6** |
+| | 24 h | 52 ± 3 | 56 ± 3 | 91 ± 3 | **82 ± 3** |
+| A3 attribution | uniform | 68 ± 20 | 2 ± 10 | 54 ± 7 | **24 ± 7** |
+| **Worst case** | | 2,492 | 1,178 | 121 | **82** |
+| Mean over settings | | 593 | 293 | 73 | **40** |
+
+The robust (s,S) policy places one order of 1–2 units for F1 and F2 and
+batches F3 into orders of 5. Its reorder points are 4, 3 and 8 units above
+the base-case base stock's (7, 8, 12). In the base case it costs about the
+same ($147.2k vs $147.3k a year), because fewer purchase orders offset the
+extra holding. Robustness here costs only
+the ~$22k a year that the base-case (s,S) policy would save if the base-case
+mapping were exactly right.
 
 * **Lead time is the other big lever.** If the true median lead time is 28
   days rather than 14, the base-case levels cost $1.1M a year more than
@@ -184,9 +212,9 @@ Poisson model with the same rate is the alternative.
 python -m venv .venv && source .venv/bin/activate
 make install        # pinned versions (requirements-dev.txt)
 make data           # UCI SECOM, 1.9 MB zip, SHA-256 checked, into data/raw/ (not committed)
-make test           # 37 tests, ~3 s
+make test           # 38 tests, ~3 s
 make quick          # 20-replication smoke run, ~30 s, results/quick_*
-make results        # README numbers: 500 replications, ~7 min on one core
+make results        # README numbers: 500 replications, ~14 min on one core
 make figures
 ```
 

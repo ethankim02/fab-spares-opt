@@ -85,11 +85,12 @@ def evaluate(scn: Scenario, family: int, policy, streams) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def grid(kind: str, s_max: int = 30, q_max: int = 12):
+def grid(kind: str, s_max: int = 40, q_max: int = 12):
     if kind == "base_stock":
         return [BaseStock(S) for S in range(0, s_max + 1)]
     if kind == "min_max":
-        return [MinMax(s, S) for s in range(-1, s_max) for S in range(s + 2, min(s + 2 + q_max, s_max + 1))]
+        # S = s + 1 is base stock, so this grid contains the base-stock grid
+        return [MinMax(s, S) for s in range(-1, s_max) for S in range(s + 1, min(s + 2 + q_max, s_max + 1))]
     if kind == "reorder_qty":
         return [ReorderQty(s, Q) for s in range(-1, s_max) for Q in range(2, q_max + 1)
                 if s + Q <= s_max + q_max]
@@ -191,21 +192,49 @@ def sensitivity(base_cfg: dict, settings: list[tuple[str, str, object]], base_po
     return pd.DataFrame(rows)
 
 
-def minimax_regret_base_stock(base_cfg: dict, settings: list[tuple[str, str, object]],
-                              with_overrides) -> tuple[dict, pd.DataFrame]:
-    """Base-stock level per family that minimizes the worst-case regret over a
-    set of assumptions (the base case plus `settings`), chosen on TUNE
-    replications. Returns ({family: BaseStock}, regret table on TUNE)."""
-    rows = []
-    for group, key, value in [("Base case", None, None)] + list(settings):
+def robust_analysis(base_cfg: dict, settings: list[tuple[str, str, object]], with_overrides,
+                    fixed: dict[str, dict]) -> tuple[dict, pd.DataFrame]:
+    """Minimax-regret policies over a set of assumptions (base case + settings).
+
+    For every assumption and family the full (s,S) grid (which contains every
+    base-stock level) is evaluated on TUNE. Regret of a policy = its cost
+    minus the best (s,S) cost under that assumption. Two robust choices are
+    made on TUNE: the base-stock level and the (s,S) pair with the smallest
+    worst-case regret. They, and the policies in `fixed` ({label: {family:
+    policy}}), are then scored on TEST against the TEST cost of each
+    assumption's TUNE-best (s,S), paired by replication.
+    """
+    cases = [("Base case", None, None)] + list(settings)
+    curves, scns = {}, {}
+    for case in cases:
+        group, key, value = case
         cfg = base_cfg if key is None else with_overrides(base_cfg, **{key: value})
-        scn = Scenario.from_config(cfg)
+        scns[case] = scn = Scenario.from_config(cfg)
         for f in range(scn.log.n_families):
-            _, curve = optimize(scn, f, "base_stock", scn.streams(f, TUNE))
-            for p, tot in zip(curve["policy"], curve["total"]):
-                rows.append(dict(group=group, value=value, family=f, S=p.S,
-                                 regret=tot - curve["total"].min()))
-    reg = pd.DataFrame(rows)
-    worst = reg.groupby(["family", "S"])["regret"].max().reset_index()
-    pick = worst.loc[worst.groupby("family")["regret"].idxmin()]
-    return {int(r.family): BaseStock(int(r.S)) for r in pick.itertuples()}, reg
+            _, c = optimize(scn, f, "min_max", scn.streams(f, TUNE))
+            curves[(case, f)] = c.assign(regret=c["total"] - c["total"].min())
+    n_fam = scns[cases[0]].log.n_families
+    robust = {"minimax base stock": {}, "minimax (s,S)": {}}
+    for f in range(n_fam):
+        allc = pd.concat([curves[(c, f)][["name", "regret"]].assign(case=str(c)) for c in cases])
+        worst = allc.groupby("name")["regret"].max()
+        pol = {p.name: p for p in curves[(cases[0], f)]["policy"]}
+        bs = worst[[n for n in worst.index if pol[n].S == pol[n].s + 1]]
+        robust["minimax base stock"][f] = BaseStock(pol[bs.idxmin()].S)
+        robust["minimax (s,S)"][f] = pol[worst.idxmin()]
+    rows = []
+    for case in cases:
+        scn = scns[case]
+        for f in range(n_fam):
+            c = curves[(case, f)]
+            best = c.loc[c["total"].idxmin(), "policy"]
+            test = scn.streams(f, TEST)
+            ref = evaluate(scn, f, best, test)
+            for label, pols in {**fixed, **robust}.items():
+                ev = evaluate(scn, f, pols[f], test)
+                reg, hw = paired_ci(ev["total"].to_numpy() - ref["total"].to_numpy())
+                rows.append(dict(group=case[0], value=case[2], family=f, policy=label,
+                                 params=pols[f].name, best=best.name, cost=ev["total"].mean(),
+                                 cost_best=ref["total"].mean(), fill_rate=ev["fill_rate"].mean(),
+                                 regret=reg, regret_hw=hw))
+    return robust, pd.DataFrame(rows)

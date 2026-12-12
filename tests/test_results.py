@@ -32,3 +32,12 @@ def test_sensitivity_covers_every_setting():
 def test_summary_matches_data():
     j = json.loads((RES / "summary.json").read_text())
     assert j["lots"] == 1567 and j["fail_lots"] == 104 and j["excursions"] == 71
+
+
+@pytest.mark.skipif(not (RES / "robust.csv").exists(), reason="results not generated")
+def test_robust_policies_cap_the_worst_case():
+    r = pd.read_csv(RES / "robust.csv")
+    worst = r.groupby(["policy", "group", "value"], dropna=False)["regret"].sum().groupby("policy").max()
+    assert worst["minimax (s,S)"] < worst["base-case optimal base stock"]
+    assert worst["minimax base stock"] < worst["base-case optimal base stock"]
+    assert r.groupby(["group", "value"], dropna=False).size().eq(r.policy.nunique() * 3).all()
