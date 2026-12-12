@@ -49,7 +49,7 @@ def benchmark():
                 va="center", fontsize=9, color=TEXT)
     floor = (s.holding_cost + ample) / 1e6
     ax.vlines(floor, y - 0.36, y + 0.36, color=TEXT, lw=1.6, label="Floor: line-down cost with unlimited spares")
-    ax.set_yticks(y, s.policy)
+    ax.set_yticks(y, [p + " (recommended)" if p == RECOMMENDED else p for p in s.policy])
     ax.set_xlim(0, s.total_cost.max() / 1e6 * 1.5)
     ax.set_xlabel("Annual cost, \\$M  (mean of 200 simulated 5-year runs; whisker = 95% CI of the paired difference vs fill rate 95%)")
     ax.set_title("Same fab, seven stocking policies: holding cost + line-down cost")

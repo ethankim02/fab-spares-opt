@@ -17,7 +17,7 @@ same service target, gives three results (synthetic fab, 200 simulated 5-year ru
   rule's own $2.98M cuts it from $0.98M to $0.24M a year, even though tools wait for parts about
   5× more hours (539 → 2,954), because the waits fall in groups that have a spare tool.
 - **The more accurate model made the more fragile plan.** A model calibrated on simulated failures
-  forecasts the cost of the benchmark plans within 1% and saves another $35k a year in normal
+  forecasts the cost of the benchmark plans within 2.5% (within 1% for six of seven) and saves another $35k a year in normal
   supply. But it trims the wear-out stock that a supplier delay eats: a 5-year run with one year
   of 2.5× longer lead times costs $5.7M a year more on average (about $28M over the run) than with
   the plain Poisson plan, mostly through one $3k consumable (section 6). So the plan to buy uses
@@ -90,7 +90,7 @@ Even with unlimited spares the fab loses $2.25M a year to hands-on swap time; th
   groups with a spare tool. Money moves out of metrology and wet-bench spares into lithography,
   etch chucks, ion sources and the vacuum, RF and robot parts several groups share.
 - **It is insurance, not a free lunch.** The recommended plan pays about $160k a year more in
-  holding cost, so in 30% of runs it costs slightly more. It wins big when a scanner waits weeks.
+  holding cost, so in 30% of runs it costs more (median $117k a year, worst $301k). It wins big when a scanner waits weeks.
 - **Readiness view.** By the calibrated model's estimate, lithography runs below the tools it
   needs 148 hours a year under fill rate 95% and 90 under the recommended plan; 89 is the floor
   set by hands-on swap time ([results/summary.md](results/summary.md), "Readiness").
@@ -101,7 +101,8 @@ Even with unlimited spares the fab loses $2.25M a year to hands-on swap time; th
 
 Lines are the calibrated model's forecast, dots are simulation (60 runs per point). When the budget
 is tight, the calibrated model spends it better: at $1.5M of spares its plan loses $14.0M a year
-against $17.4M for the Poisson planner's, at $2.5M $3.27M against $3.41M. Above $4M every method
+against $17.4M for the Poisson planner's (whose plan leaves $90k of the budget unspent,
+so part of that gap is less stock), at $2.5M $3.27M against $3.41M. Above $4M every method
 reaches the floor. The forecast is close from about $2.5M up; at $1.5M it is about 16% high.
 
 ### 3. The textbook model mis-forecasts wear-out parts
@@ -154,7 +155,7 @@ for a premium of 15–40% of the part's price (the supplier has one 40–90% of 
 | --- | --- | --- | --- |
 | Fill rate 95% ($2.98M) | $3.83M | $3.17M | 1.7 |
 | Recommended ($3.79M) | $3.05M | $3.05M | 1.0 |
-| Lean: 60% of the recommended budget ($2.27M) | $4.25M | $3.40M | 6.5 |
+| Lean: 60% of the recommended budget ($2.27M, calibrated allocation) | $4.25M | $3.40M | 6.5 |
 
 Total cost a year, 200 runs. Expediting every waiting tool pays for the fill-rate and lean plans;
 the recommended plan rarely needs it. Even with it, the lean plan costs $350k a year more than the
@@ -219,7 +220,7 @@ fab (100 runs each).
 
 - The tight calibrated plan is the most sensitive to estimation error; plans with more stock
   absorb it.
-- One history costs every method about $520k–$540k a year. In it the scanner's interferometer board
+- One history costs every method about $516k–$540k a year. In it the scanner's interferometer board
   failed once in three years, so its life was estimated about seven times too long and litho ran
   short. **Three years of local records cannot estimate a rare, critical part.** The next step is a
   prior from the supplier's reliability data or pooled fleets, updated with local failures.
@@ -254,7 +255,7 @@ pip install -r requirements.txt
 make test            # unit, brute-force and simulator consistency tests
 make benchmark       # section 1, about 2 minutes
 make carparts        # section 4, downloads a 48 KB data file once
-make experiments     # every section, about 40 minutes on 1 core
+make experiments     # every section, about 40 minutes on one laptop core
 make figures && python scripts/report_tables.py
 make app             # dashboard: change costs, lead times and budget, then simulate
 ```

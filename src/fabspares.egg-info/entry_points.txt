@@ -1,2 +1,0 @@
-[console_scripts]
-fabspares = fabspares.__main__:main

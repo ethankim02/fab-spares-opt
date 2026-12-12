@@ -21,7 +21,7 @@ st.set_page_config(page_title="fab-spares-opt", layout="wide")
 st.title("Spare parts for a fab: how many of each, and why")
 st.caption("Synthetic 48-tool fab (assumptions in data/). Planner: marginal analysis on line-down cost per dollar, "
            "counting a tool as costly only when its group is below the capacity it needs. Costs shown are the "
-           "calibrated model's forecast, which matches the simulator within 1-2% for budgets of about $2.5M and "
+           "calibrated model's forecast, which matches the simulator within about 2.5% for budgets of about $2.5M and "
            "up and runs high below that (about 16% at $1.5M).")
 
 with st.sidebar:

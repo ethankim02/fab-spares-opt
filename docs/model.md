@@ -120,7 +120,7 @@ the × 2.5 test is not a fair test of it. On shocks never used in any plan's
 design (× 4 lead times for six months, repairs twice as slow, parts wearing out
 30% faster), the hedged plan beat the plain calibrated plan but still lost to
 the Poisson plan with × 4 lead times and with slow repairs, and tied with faster
-wear-out (README section 6). The recommended
+wear-out and with no slack (README section 6). The recommended
 plan is therefore the slack-aware plan with Poisson pipelines; the calibrated
 model is used to forecast its cost and to allocate a capped budget, where it is
 clearly better (README section 2). Choosing the scenario weight and size from
