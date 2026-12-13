@@ -6,3 +6,4 @@ data/external/
 results/cache/
 .DS_Store
 *.egg-info/
+data/raw/
